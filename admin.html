@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>админка — монтаж</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:ital,wght@0,400;0,500;0,800;1,800&family=Roboto+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+<style>
+  body.admin { padding-bottom: 100px; }
+
+  .admin__bar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    padding: 12px var(--pad);
+    border-bottom: 1px solid var(--line);
+    background: rgba(10, 6, 19, 0.94);
+    backdrop-filter: blur(12px);
+  }
+
+  .admin__bar .logo { font-size: 18px; }
+  .admin__bar a { color: var(--ink-dim); transition: color 0.25s; }
+  .admin__bar a:hover { color: var(--orange); }
+  .admin__status { margin-left: auto; color: var(--violet); }
+
+  .admin__main { padding-top: clamp(24px, 4vw, 48px); display: grid; gap: 24px; }
+
+  .admin__title {
+    font-weight: 800;
+    font-style: italic;
+    font-size: clamp(32px, 5vw, 64px);
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+
+  .admin__lead { max-width: 70ch; font-family: var(--mono); font-size: 12.5px; line-height: 1.8; color: var(--ink-dim); }
+
+  .admin__block { display: grid; gap: 16px; padding-top: 22px; border-top: 1px solid var(--line); }
+  .admin__block > h2 { font-weight: 500; font-size: clamp(18px, 2vw, 24px); letter-spacing: -0.02em; }
+
+  .admin__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .admin__grid--wide { grid-template-columns: minmax(0, 1fr); }
+
+  .admin__field { display: grid; gap: 6px; }
+  .admin__field > span:first-child { color: var(--ink-faint); }
+  .admin__field input,
+  .admin__field textarea,
+  .admin__field select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    background: #120a1f;
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.6;
+    border-radius: 0;
+    appearance: none;
+  }
+  .admin__field textarea { min-height: 84px; resize: vertical; }
+  .admin__field input:focus,
+  .admin__field textarea:focus,
+  .admin__field select:focus { outline: none; border-color: var(--violet); }
+
+  .admin__hint-line { color: var(--ink-faint); font-size: 10px; letter-spacing: 0.08em; }
+
+  .admin__works { display: grid; gap: 14px; }
+
+  .admin__work {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line);
+  }
+
+  .admin__work-head { display: flex; align-items: center; gap: 10px; }
+  .admin__work-head .mono { color: var(--ink); }
+  .admin__work-head .admin__work-actions { margin-left: auto; display: flex; gap: 6px; }
+
+  .admin__icon {
+    width: 30px;
+    height: 28px;
+    border: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink-dim);
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .admin__icon:hover { color: var(--ink); border-color: var(--ink); }
+
+  .admin__check { display: flex; align-items: center; gap: 8px; padding-top: 22px; font-family: var(--mono); font-size: 12px; color: var(--ink-dim); }
+  .admin__check input { width: 16px; height: 16px; accent-color: var(--violet); }
+
+  .admin__actions { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 22px; border-top: 1px solid var(--line); }
+
+  .admin__preview {
+    width: 100%;
+    height: clamp(420px, 62vh, 780px);
+    border: 1px solid var(--line);
+    background: var(--bg);
+  }
+
+  .admin__step { font-family: var(--mono); font-size: 12.5px; line-height: 1.85; color: var(--ink-dim); }
+  .admin__step b { color: var(--ink); font-weight: 500; }
+  .admin__step code { color: var(--orange); font-size: 12px; }
+
+  @media (max-width: 760px) {
+    .admin__grid { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body class="admin">
+
+<header class="admin__bar">
+  <span class="logo">монтаж</span>
+  <span class="mono">админка</span>
+  <a class="mono" href="index.html" target="_blank" rel="noopener">открыть сайт ↗</a>
+  <span class="mono admin__status" id="status"></span>
+</header>
+
+<main class="wrap admin__main">
+  <h1 class="admin__title">редактор сайта</h1>
+  <p class="admin__lead">
+    Меняй тексты и карточки работ прямо здесь. Правки сохраняются в этом браузере,
+    пока ты не скачаешь новый <code>index.html</code> и не загрузишь его на сайт —
+    только тогда их увидят посетители.
+  </p>
+
+  <div id="app"></div>
+
+  <div class="admin__actions">
+    <button class="btn" id="previewBtn" type="button"><span class="plus">+</span> обновить превью</button>
+    <button class="btn btn--accent" id="downloadBtn" type="button"><span class="plus">+</span> скачать index.html</button>
+    <button class="btn" id="resetBtn" type="button"><span class="plus">+</span> сбросить правки</button>
+  </div>
+
+  <section class="admin__block">
+    <h2>превью</h2>
+    <iframe class="admin__preview" id="preview" title="Превью сайта"></iframe>
+  </section>
+
+  <section class="admin__block">
+    <h2>что делать дальше</h2>
+    <ol class="admin__step">
+      <li>Нажми <b>«скачать index.html»</b> — файл с твоими правками упадёт в загрузки.</li>
+      <li>Открой репозиторий на GitHub → <code>Add file → Upload files</code> → перетащи этот файл поверх старого → <code>Commit changes</code>.</li>
+      <li>Через минуту-две обнови сайт (Ctrl+F5). Правки уже там.</li>
+      <li>Видео так не меняются: файлы кладутся в <code>assets/</code> вручную, а в админке указывается путь вида <code>assets/work-1.mp4</code>.</li>
+      <li>Эту страницу (<code>admin.html</code>) посетителям видно не будет: на неё нет ссылок с сайта и она закрыта от поиска.</li>
+    </ol>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var DRAFT_KEY = 'montazh-admin-v1';
+  var app = document.getElementById('app');
+  var statusEl = document.getElementById('status');
+  var preview = document.getElementById('preview');
+  var baseHtml = '';
+  var state = null;
+  var saveTimer = null;
+
+  var LAYOUTS = [
+    ['work--wide', 'широкая — 7 колонок'],
+    ['work--half', '5 колонок'],
+    ['work--third', '4 колонки'],
+    ['work--mini', '3 колонки'],
+    ['work--full', 'вся ширина']
+  ];
+  var FORMATS = [
+    ['', '16:9 горизонтальное'],
+    ['work--reel', '9:16 вертикальное'],
+    ['work--square', '1:1 квадрат']
+  ];
+  var DOWNS = [
+    ['', 'без сдвига'],
+    ['work--drop-sm', 'опустить чуть-чуть'],
+    ['work--drop', 'опустить сильно']
+  ];
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function lines(s) {
+    return esc(s).trim().split(/\r?\n/).join('<br />');
+  }
+
+  function readText(el) {
+    if (!el) return '';
+    var d = document.createElement('div');
+    d.innerHTML = el.innerHTML.replace(/<br\s*\/?>/gi, '\n');
+    return (d.textContent || '')
+      .replace(/\u00a0/g, ' ')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\s*\n\s*/g, '\n')
+      .trim();
+  }
+
+  // абзацы без ручных переносов: верстка внутри файла не должна лезть в текст
+  function flat(s) {
+    return String(s || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function extract(html) {
+    var doc = new DOMParser().parseFromString(html, 'text/html');
+    var q = function (s) { return doc.querySelector(s); };
+    var qa = function (s) { return [].slice.call(doc.querySelectorAll(s)); };
+    var about = q('.about__text');
+    var paras = about ? [].slice.call(about.querySelectorAll('.body')) : [];
+
+    return {
+      hero: {
+        lead: readText(q('.hero__lead')),
+        sub: readText(q('.hero__sub'))
+      },
+      about: {
+        title: readText(q('.about .h2')),
+        p1: flat(readText(paras[0])),
+        p2: flat(readText(paras[1])),
+        facts: qa('.facts b').map(function (b) { return b.textContent.trim(); })
+      },
+      works: qa('.work').map(function (a) {
+        var cls = [].slice.call(a.classList);
+        var v = a.querySelector('video');
+        var pick = function (list) {
+          for (var i = 0; i < list.length; i++) if (cls.indexOf(list[i]) > -1) return list[i];
+          return '';
+        };
+        return {
+          title: readText(a.querySelector('.work__title')),
+          badge: readText(a.querySelector('.work__badge')),
+          year: readText(a.querySelector('.work__year')),
+          desc: readText(a.querySelector('.work__desc')),
+          src: v ? v.getAttribute('src') || '' : '',
+          poster: v ? v.getAttribute('poster') || '' : '',
+          layout: pick(LAYOUTS.map(function (l) { return l[0]; })) || 'work--wide',
+          format: pick(['work--reel', 'work--square']),
+          down: pick(['work--drop', 'work--drop-sm']),
+          inset: cls.indexOf('work--inset') > -1
+        };
+      }),
+      contacts: {
+        title: readText(q('.contact__title')),
+        sub: readText(q('.contact__sub'))
+      },
+      links: {
+        tg: (q('a[href*="t.me/"]') || {}).getAttribute ? q('a[href*="t.me/"]').getAttribute('href') : '',
+        vk: (q('a[href*="vk.com/"]') || {}).getAttribute ? q('a[href*="vk.com/"]').getAttribute('href') : ''
+      }
+    };
+  }
+
+  function build() {
+    var doc = new DOMParser().parseFromString(baseHtml, 'text/html');
+    var q = function (s) { return doc.querySelector(s); };
+    var qa = function (s) { return [].slice.call(doc.querySelectorAll(s)); };
+
+    q('.hero__lead').innerHTML = lines(state.hero.lead);
+    q('.hero__sub').innerHTML = esc(state.hero.sub);
+
+    q('.about .h2').innerHTML = lines(state.about.title);
+    var paras = [].slice.call(q('.about__text').querySelectorAll('.body'));
+    if (paras[0]) paras[0].innerHTML = esc(state.about.p1);
+    if (paras[1]) paras[1].innerHTML = esc(state.about.p2);
+
+    qa('.facts b').forEach(function (b, i) {
+      if (state.about.facts[i] != null) b.textContent = state.about.facts[i];
+    });
+
+    var canvas = q('.works__canvas');
+    var label = canvas.querySelector('.works__label');
+    canvas.querySelectorAll('.work').forEach(function (w) { w.remove(); });
+
+    state.works.forEach(function (w) {
+      var art = doc.createElement('article');
+      art.className = ['work', w.layout, w.format, w.down, w.inset ? 'work--inset' : '', 'reveal']
+        .filter(Boolean).join(' ');
+
+      var posterAttr = w.poster ? ' poster="' + esc(w.poster) + '"' : '';
+      art.innerHTML =
+        '<div class="work__media">' +
+          '<video class="work__video" src="' + esc(w.src) + '"' + posterAttr + ' muted loop playsinline preload="metadata" aria-label="' + esc(w.title) + '"></video>' +
+          (w.badge ? '<span class="work__badge mono">' + esc(w.badge) + '</span>' : '') +
+        '</div>' +
+        '<div class="work__meta">' +
+          '<h3 class="work__title">' + esc(w.title) + '</h3>' +
+          '<span class="mono work__year">' + esc(w.year) + '</span>' +
+        '</div>' +
+        '<p class="work__desc">' + esc(w.desc) + '</p>';
+
+      if (w.format === 'work--reel') canvas.appendChild(art);
+      else canvas.insertBefore(art, label);
+    });
+
+    q('.contact__title').innerHTML = lines(state.contacts.title);
+    q('.contact__sub').innerHTML = esc(state.contacts.sub);
+
+    if (state.links.tg) qa('a[href*="t.me/"]').forEach(function (a) { a.setAttribute('href', state.links.tg); });
+    if (state.links.vk) qa('a[href*="vk.com/"]').forEach(function (a) { a.setAttribute('href', state.links.vk); });
+
+    return '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
+  }
+
+  function setStatus(text) {
+    statusEl.textContent = text;
+    clearTimeout(setStatus.t);
+    setStatus.t = setTimeout(function () { statusEl.textContent = ''; }, 2600);
+  }
+
+  function touch() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      try { localStorage.setItem(DRAFT_KEY, JSON.stringify(state)); } catch (e) {}
+      setStatus('черновик сохранён');
+    }, 350);
+  }
+
+  function field(labelText, value, onChange, opts) {
+    opts = opts || {};
+    var wrap = document.createElement('label');
+    wrap.className = 'admin__field';
+    var label = document.createElement('span');
+    label.className = 'mono';
+    label.textContent = labelText;
+
+    var input = document.createElement(opts.multiline ? 'textarea' : 'input');
+    if (!opts.multiline) input.type = 'text';
+    input.value = value == null ? '' : value;
+
+    // текстовое поле растёт под содержимое вместо скролла внутри
+    var autosize = function () {
+      if (!opts.multiline) return;
+      input.style.height = 'auto';
+      input.style.height = Math.min(input.scrollHeight + 2, 420) + 'px';
+    };
+
+    input.addEventListener('input', function () {
+      autosize();
+      onChange(input.value);
+      touch();
+    });
+    wrap.appendChild(label);
+    wrap.appendChild(input);
+    setTimeout(autosize, 0);
+
+    if (opts.hint) {
+      var hint = document.createElement('span');
+      hint.className = 'mono admin__hint-line';
+      hint.textContent = opts.hint;
+      wrap.appendChild(hint);
+    }
+    return wrap;
+  }
+
+  function select(labelText, value, options, onChange) {
+    var wrap = document.createElement('label');
+    wrap.className = 'admin__field';
+    var label = document.createElement('span');
+    label.className = 'mono';
+    label.textContent = labelText;
+
+    var el = document.createElement('select');
+    options.forEach(function (o) {
+      var opt = document.createElement('option');
+      opt.value = o[0];
+      opt.textContent = o[1];
+      el.appendChild(opt);
+    });
+    el.value = value || '';
+    el.addEventListener('change', function () {
+      onChange(el.value);
+      touch();
+    });
+    wrap.appendChild(label);
+    wrap.appendChild(el);
+    return wrap;
+  }
+
+  function checkbox(labelText, checked, onChange) {
+    var wrap = document.createElement('label');
+    wrap.className = 'admin__check';
+    var input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = !!checked;
+    input.addEventListener('change', function () {
+      onChange(input.checked);
+      touch();
+    });
+    var text = document.createElement('span');
+    text.textContent = labelText;
+    wrap.appendChild(input);
+    wrap.appendChild(text);
+    return wrap;
+  }
+
+  function block(title) {
+    var section = document.createElement('section');
+    section.className = 'admin__block';
+    var h2 = document.createElement('h2');
+    h2.textContent = title;
+    section.appendChild(h2);
+    return section;
+  }
+
+  function renderWorks() {
+    var wrap = document.createElement('div');
+    wrap.className = 'admin__works';
+
+    state.works.forEach(function (w, i) {
+      var card = document.createElement('fieldset');
+      card.className = 'admin__work';
+
+      var head = document.createElement('div');
+      head.className = 'admin__work-head';
+      var num = document.createElement('span');
+      num.className = 'mono';
+      num.textContent = 'карточка ' + (i + 1);
+      var actions = document.createElement('div');
+      actions.className = 'admin__work-actions';
+
+      var makeBtn = function (labelText, handler) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'admin__icon';
+        b.textContent = labelText;
+        b.addEventListener('click', handler);
+        return b;
+      };
+
+      actions.appendChild(makeBtn('↑', function () {
+        if (i === 0) return;
+        state.works.splice(i - 1, 0, state.works.splice(i, 1)[0]);
+        render();
+      }));
+      actions.appendChild(makeBtn('↓', function () {
+        if (i === state.works.length - 1) return;
+        state.works.splice(i + 1, 0, state.works.splice(i, 1)[0]);
+        render();
+      }));
+      actions.appendChild(makeBtn('✕', function () {
+        state.works.splice(i, 1);
+        render();
+        touch();
+      }));
+
+      head.appendChild(num);
+      head.appendChild(actions);
+      card.appendChild(head);
+
+      var grid = document.createElement('div');
+      grid.className = 'admin__grid';
+
+      grid.appendChild(field('название', w.title, function (v) { w.title = v; }));
+      grid.appendChild(field('бейдж на видео', w.badge, function (v) { w.badge = v; }, { hint: 'например: клип · 16:9, рилс' }));
+      grid.appendChild(field('год и длительность', w.year, function (v) { w.year = v; }, { hint: 'например: 2025 / 3:30' }));
+
+      var descWrap = field('описание', w.desc, function (v) { w.desc = v; }, { multiline: true });
+      grid.appendChild(descWrap);
+
+      grid.appendChild(field('видео', w.src, function (v) { w.src = v; }, { hint: 'путь: assets/work-1.mp4' }));
+      grid.appendChild(field('постер', w.poster, function (v) { w.poster = v; }, { hint: 'кадр из видео: assets/work-1.jpg' }));
+
+      grid.appendChild(select('ширина', w.layout, LAYOUTS, function (v) { w.layout = v; }));
+      grid.appendChild(select('формат', w.format, FORMATS, function (v) { w.format = v; }));
+      grid.appendChild(select('сдвиг вниз', w.down, DOWNS, function (v) { w.down = v; }));
+      grid.appendChild(checkbox('сдвинуть вправо', w.inset, function (v) { w.inset = v; }));
+
+      card.appendChild(grid);
+      wrap.appendChild(card);
+    });
+
+    var add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'btn';
+    add.innerHTML = '<span class="plus">+</span> добавить ролик';
+    add.addEventListener('click', function () {
+      state.works.push({
+        title: 'без названия', badge: '', year: '', desc: '',
+        src: 'assets/work-1.mp4', poster: 'assets/work-1.jpg',
+        layout: 'work--wide', format: '', down: '', inset: false
+      });
+      render();
+      touch();
+    });
+    wrap.appendChild(add);
+
+    return wrap;
+  }
+
+  function render() {
+    app.innerHTML = '';
+
+    var hero = block('главный экран');
+    var heroGrid = document.createElement('div');
+    heroGrid.className = 'admin__grid admin__grid--wide';
+    heroGrid.appendChild(field('текст под заголовком', state.hero.lead, function (v) { state.hero.lead = v; }, {
+      multiline: true, hint: 'перенос строки = перенос на сайте'
+    }));
+    heroGrid.appendChild(field('форматы под текстом', state.hero.sub, function (v) { state.hero.sub = v; }));
+    hero.appendChild(heroGrid);
+    app.appendChild(hero);
+
+    var about = block('обо мне');
+    var aboutGrid = document.createElement('div');
+    aboutGrid.className = 'admin__grid admin__grid--wide';
+    aboutGrid.appendChild(field('заголовок', state.about.title, function (v) { state.about.title = v; }, { multiline: true }));
+    aboutGrid.appendChild(field('первый абзац', state.about.p1, function (v) { state.about.p1 = v; }, { multiline: true }));
+    aboutGrid.appendChild(field('второй абзац', state.about.p2, function (v) { state.about.p2 = v; }, { multiline: true }));
+
+    var factsGrid = document.createElement('div');
+    factsGrid.className = 'admin__grid';
+    ['опыт', 'форматы', 'сроки', 'правки'].forEach(function (name, i) {
+      factsGrid.appendChild(field(name, state.about.facts[i], function (v) { state.about.facts[i] = v; }));
+    });
+    aboutGrid.appendChild(factsGrid);
+    about.appendChild(aboutGrid);
+    app.appendChild(about);
+
+    var works = block('работы');
+    works.appendChild(renderWorks());
+    app.appendChild(works);
+
+    var contacts = block('контакты');
+    var contactsGrid = document.createElement('div');
+    contactsGrid.className = 'admin__grid admin__grid--wide';
+    contactsGrid.appendChild(field('большой заголовок', state.contacts.title, function (v) { state.contacts.title = v; }, { multiline: true }));
+    contactsGrid.appendChild(field('текст под заголовком', state.contacts.sub, function (v) { state.contacts.sub = v; }, { multiline: true }));
+    var linksGrid = document.createElement('div');
+    linksGrid.className = 'admin__grid';
+    linksGrid.appendChild(field('telegram', state.links.tg, function (v) { state.links.tg = v; }, { hint: 'https://t.me/...' }));
+    linksGrid.appendChild(field('vk', state.links.vk, function (v) { state.links.vk = v; }, { hint: 'https://vk.com/...' }));
+    contactsGrid.appendChild(linksGrid);
+    contacts.appendChild(contactsGrid);
+    app.appendChild(contacts);
+  }
+
+  function refreshPreview() {
+    preview.srcdoc = build();
+    setStatus('превью обновлено');
+  }
+
+  function download() {
+    var html = build();
+    var blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'index.html';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    setStatus('index.html скачан');
+  }
+
+  document.getElementById('previewBtn').addEventListener('click', refreshPreview);
+  document.getElementById('downloadBtn').addEventListener('click', download);
+  document.getElementById('resetBtn').addEventListener('click', function () {
+    if (!confirm('Сбросить все правки и вернуться к текущему index.html?')) return;
+    try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+    state = extract(baseHtml);
+    render();
+    refreshPreview();
+    setStatus('правки сброшены');
+  });
+
+  fetch('index.html', { cache: 'no-store' })
+    .then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    })
+    .then(function (html) {
+      baseHtml = html;
+      var saved = null;
+      try { saved = localStorage.getItem(DRAFT_KEY); } catch (e) {}
+      state = saved ? JSON.parse(saved) : extract(html);
+      render();
+      refreshPreview();
+      if (saved) setStatus('загружен сохранённый черновик');
+    })
+    .catch(function (err) {
+      app.innerHTML = '<p class="admin__lead">Не удалось прочитать index.html (' + esc(err.message) +
+        '). Открой админку через локальный сервер (<code>python3 -m http.server</code>) или по адресу сайта — ' +
+        'при открытии файла двойным кликом браузер блокирует чтение соседнего файла.</p>';
+      statusEl.textContent = 'ошибка чтения';
+    });
+})();
+</script>
+</body>
+</html>

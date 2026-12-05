@@ -243,6 +243,64 @@
   .gate__reset:hover { color: var(--orange); }
   .gate__lock { font-family: var(--mono); font-size: 10px; letter-spacing: 0.18em; color: var(--violet); }
 
+  /* ——— всплывающие окошки со статусом ——— */
+  .admin__toasts {
+    position: fixed;
+    right: clamp(10px, 2vw, 24px);
+    bottom: clamp(10px, 2vw, 24px);
+    z-index: 200;
+    display: grid;
+    gap: 10px;
+    width: min(400px, calc(100vw - 20px));
+    pointer-events: none;
+  }
+  .admin__toast {
+    pointer-events: auto;
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) 22px;
+    align-items: start;
+    gap: 10px;
+    padding: 13px 14px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--violet);
+    background: #150c26;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6);
+    animation: toastIn 0.2s ease-out;
+  }
+  .admin__toast.is-error { border-left-color: var(--orange); }
+  .admin__toast.is-ok { border-left-color: #7bff9e; }
+  .admin__toast.is-out { opacity: 0; transform: translateY(6px); transition: opacity 0.16s, transform 0.16s; }
+  .admin__toast-icon { font-family: var(--mono); font-size: 13px; line-height: 1.5; color: var(--violet); }
+  .admin__toast.is-error .admin__toast-icon { color: var(--orange); }
+  .admin__toast.is-ok .admin__toast-icon { color: #7bff9e; }
+  .admin__toast-body { display: grid; gap: 6px; min-width: 0; }
+  .admin__toast-text {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.65;
+    color: var(--ink);
+    white-space: pre-line;
+    word-break: break-word;
+  }
+  .admin__toast.is-error .admin__toast-text { color: var(--orange); }
+  .admin__toast-hint { font-family: var(--mono); font-size: 10.5px; line-height: 1.6; color: var(--ink-dim); }
+  .admin__toast-close {
+    background: none;
+    border: 0;
+    padding: 0;
+    font-family: var(--mono);
+    font-size: 15px;
+    line-height: 1.2;
+    color: var(--ink-faint);
+    cursor: pointer;
+  }
+  .admin__toast-close:hover { color: var(--ink); }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+  .admin__msg.is-error { color: var(--orange); }
+  .admin__msg.is-ok { color: #7bff9e; }
+  .btn[disabled] { opacity: 0.45; cursor: default; }
+
   @media (max-width: 760px) {
     .admin__grid { grid-template-columns: minmax(0, 1fr); }
     .admin__pick { grid-template-columns: minmax(0, 1fr) 96px; }
@@ -252,6 +310,8 @@
 </style>
 </head>
 <body class="admin">
+
+<div class="admin__toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 
 <!-- ——— экран входа ——— -->
 <div class="gate" id="gate" hidden>
@@ -321,6 +381,7 @@
     <button class="btn" id="downloadBtn" type="button"><span class="plus">+</span> скачать index.html</button>
     <button class="btn" id="resetBtn" type="button"><span class="plus">+</span> сбросить правки</button>
   </div>
+  <p class="admin__msg" id="publishMsg"></p>
 
   <section class="admin__block">
     <h2>превью</h2>
@@ -360,6 +421,7 @@
       <button class="btn" id="saveSettings" type="button"><span class="plus">+</span> сохранить подключение</button>
       <button class="btn" id="checkBtn" type="button"><span class="plus">+</span> проверить связь</button>
     </div>
+    <p class="admin__msg" id="connMsg"></p>
     <p class="admin__lead">
       Токен создаётся на GitHub: <code>Settings → Developer settings → Personal access tokens → Fine-grained tokens</code>.
       Доступ — только к этому репозиторию, права <code>Contents: Read and write</code>. Больше ничего не нужно.
@@ -379,6 +441,7 @@
   var statusEl = document.getElementById('status');
   var preview = document.getElementById('preview');
   var logEl = document.getElementById('log');
+  var toastsEl = document.getElementById('toasts');
   var mainEl = document.getElementById('main');
   var gate = document.getElementById('gate');
   var gateForm = document.getElementById('gateForm');
@@ -462,9 +525,83 @@
     setStatus.t = setTimeout(function () { statusEl.textContent = ''; }, 2600);
   }
 
-  function log(text, kind) {
+  function paintLog(text, kind) {
     logEl.textContent = text;
     logEl.className = 'admin__log' + (kind === 'error' ? ' is-error' : kind === 'ok' ? ' is-ok' : '');
+  }
+
+  // окошко в правом нижнем углу: ошибку видно там, где ты сейчас работаешь,
+  // а не только в логе вверху страницы
+  function toast(text, kind, hint) {
+    kind = kind || 'info';
+    var box = document.createElement('div');
+    box.className = 'admin__toast is-' + kind;
+    box.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+
+    var icon = document.createElement('span');
+    icon.className = 'admin__toast-icon';
+    icon.textContent = kind === 'error' ? '!' : kind === 'ok' ? '✓' : '···';
+
+    var body = document.createElement('div');
+    body.className = 'admin__toast-body';
+    var textEl = document.createElement('p');
+    textEl.className = 'admin__toast-text';
+    textEl.textContent = text;
+    body.appendChild(textEl);
+
+    var hintEl = null;
+    if (hint) {
+      hintEl = document.createElement('p');
+      hintEl.className = 'admin__toast-hint';
+      hintEl.textContent = hint;
+      body.appendChild(hintEl);
+    }
+
+    var closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'admin__toast-close';
+    closeBtn.textContent = '×';
+    closeBtn.setAttribute('aria-label', 'закрыть');
+
+    box.appendChild(icon);
+    box.appendChild(body);
+    box.appendChild(closeBtn);
+    toastsEl.appendChild(box);
+
+    while (toastsEl.children.length > 4) toastsEl.removeChild(toastsEl.firstChild);
+
+    var timer = null;
+    var api = {
+      close: function () {
+        clearTimeout(timer);
+        box.classList.add('is-out');
+        setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, 180);
+      },
+      update: function (newText, newKind) {
+        textEl.textContent = newText;
+        if (newKind) box.className = 'admin__toast is-' + newKind;
+      },
+      auto: function (ms) {
+        clearTimeout(timer);
+        timer = setTimeout(api.close, ms);
+      }
+    };
+    closeBtn.addEventListener('click', api.close);
+    if (kind === 'ok') api.auto(6000);
+    return api;
+  }
+
+  function log(text, kind, hint) {
+    paintLog(text, kind);
+    if (kind) toast(text, kind, hint);
+  }
+
+  // сообщение прямо под кнопками блока
+  function note(id, text, kind) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text || '';
+    el.className = 'admin__msg' + (kind === 'error' ? ' is-error' : kind === 'ok' ? ' is-ok' : '');
   }
 
   /* ————————————————— шифрование доступа ————————————————— */
@@ -1081,7 +1218,9 @@
     if (publishing) return;
 
     if (!vault || !vault.token) {
-      log('нужен github-токен: вставь его в блоке «подключение» ниже и сохрани', 'error');
+      var why = 'без github-токена сохранить нельзя — вставь его в блоке «подключение» ниже и нажми «сохранить подключение»';
+      note('publishMsg', why, 'error');
+      log(why, 'error');
       var sec = document.getElementById('setToken');
       if (sec) { sec.focus(); sec.scrollIntoView({ block: 'center' }); }
       return;
@@ -1090,6 +1229,8 @@
     publishing = true;
     publishBtn.disabled = true;
     document.getElementById('publishBtn2').disabled = true;
+    note('publishMsg', 'сохраняю на сайт…', '');
+    var progress = toast('сохраняю на сайт…', 'info');
 
     var queue = [];
     var usedNames = {};
@@ -1110,7 +1251,9 @@
     function step() {
       if (done >= queue.length) return Promise.resolve();
       var item = queue[done];
-      log('загружаю файл ' + (done + 1) + ' из ' + queue.length + ': ' + item.file.name + ' (' + fmtSize(item.file.size) + ')');
+      var line = 'загружаю файл ' + (done + 1) + ' из ' + queue.length + ': ' + item.file.name + ' (' + fmtSize(item.file.size) + ')';
+      paintLog(line);
+      progress.update(line);
       return fileToBase64(item.file).then(function (data) {
         return putFile(item.path, data, 'медиа из админки: ' + item.path);
       }).then(function () {
@@ -1127,18 +1270,28 @@
     }
 
     step().then(function () {
-      log('публикую index.html…');
+      paintLog('публикую index.html…');
+      progress.update('публикую index.html…');
       var bytes = new TextEncoder().encode(build());
       return putFile('index.html', b64(bytes), 'правки сайта из админки');
     }).then(function () {
-      log('готово. github pages обновит сайт за 30–60 секунд, потом открой его и нажми ctrl+f5', 'ok');
+      var doneMsg = 'готово. github pages обновит сайт за 30–60 секунд, потом открой его и нажми ctrl+f5';
+      paintLog(doneMsg, 'ok');
+      progress.update('сохранено на сайт', 'ok');
+      progress.auto(6000);
+      note('publishMsg', 'сохранено. github pages обновит сайт за 30–60 секунд — потом обнови вкладку сайта (ctrl+f5)', 'ok');
       setStatus('сохранено на сайт');
       pending = {};
       revokeUrls();
       render();
       refreshPreview();
     }).catch(function (err) {
-      log('не сохранилось: ' + err.message + '\nничего не потеряно — правки остались в черновике, выбранные файлы тоже', 'error');
+      var fail = 'не сохранилось: ' + err.message;
+      var hint = 'ничего не потеряно — правки остались в черновике, выбранные файлы тоже';
+      paintLog(fail + '\n' + hint, 'error');
+      note('publishMsg', fail + ' — ' + hint, 'error');
+      progress.close();
+      toast(fail, 'error', hint);
       setStatus('ошибка сохранения');
     }).then(function () {
       publishing = false;
@@ -1330,7 +1483,8 @@
         state = normalize(saved ? JSON.parse(saved) : extract(html));
         render();
         refreshPreview();
-        log(bootLog || (saved ? 'загружен черновик из этого браузера' : 'загружен текущий index.html'));
+        if (bootLog) log(bootLog, 'error');
+        else log(saved ? 'загружен черновик из этого браузера' : 'загружен текущий index.html');
         bootLog = null;
       })
       .catch(function (err) {
@@ -1362,6 +1516,7 @@
     var token = document.getElementById('setToken').value.trim();
 
     if (!repo || repo.indexOf('/') < 0) {
+      note('connMsg', 'репозиторий пишется как владелец/название, например bb0lshak0vv/bb0lshak0vv.github.io', 'error');
       log('репозиторий пишется как владелец/название', 'error');
       return;
     }
@@ -1377,21 +1532,45 @@
       writeVaultRecord(sealed);
       vault = data;
       syncSettingsInputs();
+      note('connMsg', 'подключение сохранено', 'ok');
       log('подключение сохранено', 'ok');
     }).catch(function (err) {
+      note('connMsg', 'не удалось сохранить подключение: ' + err.message, 'error');
       log('не удалось сохранить подключение: ' + err.message, 'error');
     });
   });
 
   document.getElementById('checkBtn').addEventListener('click', function () {
-    if (!vault || !vault.token) { log('сначала вставь токен', 'error'); return; }
-    log('проверяю связь с github…');
+    var btn = this;
+    if (!vault || !vault.token) {
+      var noTok = 'сначала вставь github-токен в поле выше и нажми «сохранить подключение»';
+      note('connMsg', noTok, 'error');
+      log('сначала вставь токен', 'error');
+      return;
+    }
+    note('connMsg', 'проверяю связь с github…', '');
+    paintLog('проверяю связь с github…');
+    btn.disabled = true;
+    var busy = toast('проверяю связь с github…', 'info');
+
     gh('GET', '/repos/' + vault.repo).then(function (info) {
       var perms = info && info.permissions ? info.permissions : {};
-      log('связь есть: ' + (info.full_name || vault.repo) +
-        (perms.push ? '\nправа на запись есть' : '\n⚠ токен только на чтение — сохранять не получится'), perms.push ? 'ok' : 'error');
+      var name = (info && info.full_name) || vault.repo;
+      var line = 'связь есть: ' + name + '\n' +
+        (perms.push ? 'права на запись есть' : '⚠ токен только на чтение — сохранять не получится');
+      paintLog(line, perms.push ? 'ok' : 'error');
+      note('connMsg', line, perms.push ? 'ok' : 'error');
+      busy.close();
+      toast(perms.push ? 'связь есть: ' + name + ' — права на запись есть'
+                       : 'связь есть, но токен только на чтение — сохранять не получится. Нужен Contents: Read and write',
+        perms.push ? 'ok' : 'error');
     }).catch(function (err) {
-      log('связи нет: ' + err.message, 'error');
+      paintLog('связи нет: ' + err.message, 'error');
+      note('connMsg', 'связи нет: ' + err.message, 'error');
+      busy.close();
+      toast('связи нет: ' + err.message, 'error');
+    }).then(function () {
+      btn.disabled = false;
     });
   });
 

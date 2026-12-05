@@ -32,6 +32,21 @@
   .admin__bar a:hover { color: var(--orange); }
   .admin__status { margin-left: auto; color: var(--violet); }
 
+  .admin__bar-btn {
+    padding: 9px 14px;
+    border: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: var(--ink);
+    background: none;
+    transition: border-color 0.2s, color 0.2s, background 0.2s;
+  }
+  .admin__bar-btn:hover { border-color: var(--violet); color: var(--violet); }
+  .admin__bar-btn--go { border-color: var(--orange); color: var(--orange); }
+  .admin__bar-btn--go:hover { background: var(--orange); color: var(--bg); border-color: var(--orange); }
+  .admin__bar-btn[disabled] { opacity: 0.4; cursor: default; }
+
   .admin__main { padding-top: clamp(24px, 4vw, 48px); display: grid; gap: 24px; }
 
   .admin__title {
@@ -43,6 +58,7 @@
   }
 
   .admin__lead { max-width: 70ch; font-family: var(--mono); font-size: 12.5px; line-height: 1.8; color: var(--ink-dim); }
+  .admin__lead code { color: var(--orange); }
 
   .admin__block { display: grid; gap: 16px; padding-top: 22px; border-top: 1px solid var(--line); }
   .admin__block > h2 { font-weight: 500; font-size: clamp(18px, 2vw, 24px); letter-spacing: -0.02em; }
@@ -70,8 +86,10 @@
   .admin__field input:focus,
   .admin__field textarea:focus,
   .admin__field select:focus { outline: none; border-color: var(--violet); }
+  .admin__field input[type="password"] { letter-spacing: 0.12em; }
 
   .admin__hint-line { color: var(--ink-faint); font-size: 10px; letter-spacing: 0.08em; }
+  .admin__msg { font-family: var(--mono); font-size: 11.5px; color: var(--orange); min-height: 1em; }
 
   .admin__works { display: grid; gap: 14px; }
 
@@ -103,6 +121,21 @@
 
   .admin__actions { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 22px; border-top: 1px solid var(--line); }
 
+  .admin__log {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.7;
+    color: var(--ink-dim);
+    padding: 12px 14px;
+    border-left: 2px solid var(--violet);
+    background: #0e0819;
+    min-height: 42px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .admin__log.is-error { border-left-color: var(--orange); color: var(--orange); }
+  .admin__log.is-ok { border-left-color: #7bff9e; color: #b6ffc9; }
+
   .admin__preview {
     width: 100%;
     height: clamp(420px, 62vh, 780px);
@@ -114,33 +147,178 @@
   .admin__step b { color: var(--ink); font-weight: 500; }
   .admin__step code { color: var(--orange); font-size: 12px; }
 
+  /* ——— выбор файла с компьютера ——— */
+  .admin__pick {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 132px;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px dashed var(--line);
+    background: #0e0819;
+  }
+  .admin__pick.is-loaded { border-style: solid; border-color: var(--violet); }
+  .admin__pick-btn {
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    color: var(--ink);
+    background: none;
+    white-space: nowrap;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .admin__pick-btn:hover { border-color: var(--violet); color: var(--violet); }
+  .admin__pick-info { display: grid; gap: 3px; min-width: 0; }
+  .admin__pick-name {
+    font-size: 11px;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .admin__pick-path { font-size: 10px; color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .admin__pick-thumb {
+    width: 132px;
+    height: 74px;
+    object-fit: cover;
+    background: #160d26;
+    border: 1px solid var(--line);
+    display: block;
+  }
+  .admin__pick.is-empty .admin__pick-thumb { opacity: 0.35; }
+  .admin__pick-clear {
+    justify-self: start;
+    margin-top: 4px;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--ink-faint);
+    font-family: var(--mono);
+    font-size: 10px;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .admin__pick-clear:hover { color: var(--orange); }
+
+  /* ——— экран входа ——— */
+  .gate[hidden] { display: none; }
+  .gate {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    overflow-y: auto;
+    background:
+      radial-gradient(120% 90% at 18% 0%, rgba(180, 92, 255, 0.16), transparent 62%),
+      radial-gradient(90% 80% at 92% 100%, rgba(255, 122, 60, 0.1), transparent 60%),
+      var(--bg);
+  }
+  .gate__card {
+    width: 100%;
+    max-width: 440px;
+    border: 1px solid var(--line);
+    background: #0d0718;
+    padding: clamp(20px, 4vw, 32px);
+    display: grid;
+    gap: 16px;
+  }
+  .gate__card .admin__title { font-size: clamp(26px, 4vw, 40px); }
+  .gate__form { display: grid; gap: 12px; }
+  .gate__note { font-family: var(--mono); font-size: 10.5px; line-height: 1.75; color: var(--ink-faint); }
+  .gate__reset {
+    justify-self: start;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--ink-faint);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .gate__reset:hover { color: var(--orange); }
+  .gate__lock { font-family: var(--mono); font-size: 10px; letter-spacing: 0.18em; color: var(--violet); }
+
   @media (max-width: 760px) {
     .admin__grid { grid-template-columns: minmax(0, 1fr); }
+    .admin__pick { grid-template-columns: minmax(0, 1fr) 96px; }
+    .admin__pick-btn { grid-column: 1 / -1; justify-self: start; }
+    .admin__pick-thumb { width: 96px; height: 56px; }
   }
 </style>
 </head>
 <body class="admin">
 
+<!-- ——— экран входа ——— -->
+<div class="gate" id="gate" hidden>
+  <div class="gate__card">
+    <span class="gate__lock">• закрыто</span>
+    <h1 class="admin__title" id="gateTitle">вход</h1>
+    <p class="admin__lead" id="gateLead"></p>
+
+    <form class="gate__form" id="gateForm">
+      <label class="admin__field">
+        <span class="mono">пароль</span>
+        <input type="password" id="pass" autocomplete="current-password" placeholder="••••••" />
+      </label>
+
+      <div id="setupFields" hidden>
+        <label class="admin__field">
+          <span class="mono">повтори пароль</span>
+          <input type="password" id="pass2" autocomplete="new-password" placeholder="••••••" />
+        </label>
+        <label class="admin__field">
+          <span class="mono">github-токен</span>
+          <input type="password" id="token" autocomplete="off" placeholder="github_pat_… (можно вставить позже)" />
+          <span class="admin__hint-line">settings → developer settings → personal access tokens → fine-grained → Contents: read and write</span>
+        </label>
+        <label class="admin__field">
+          <span class="mono">репозиторий</span>
+          <input type="text" id="repo" value="bb0lshak0vv/bb0lshak0vv.github.io" />
+        </label>
+        <label class="admin__field">
+          <span class="mono">ветка</span>
+          <input type="text" id="branch" value="main" />
+        </label>
+      </div>
+
+      <p class="admin__msg" id="gateMsg"></p>
+      <button class="btn btn--accent" type="submit"><span class="plus">+</span> <span id="gateBtnText">войти</span></button>
+    </form>
+
+    <p class="gate__note" id="gateNote"></p>
+    <button class="gate__reset" type="button" id="forgotBtn" hidden>забыл пароль — сбросить доступ</button>
+  </div>
+</div>
+
 <header class="admin__bar">
   <span class="logo">монтаж</span>
   <span class="mono">админка</span>
   <a class="mono" href="index.html" target="_blank" rel="noopener">открыть сайт ↗</a>
+  <button class="admin__bar-btn admin__bar-btn--go" id="publishBtn" type="button" hidden>сохранить на сайт</button>
+  <button class="admin__bar-btn" id="lockBtn" type="button" hidden>заблокировать</button>
   <span class="mono admin__status" id="status"></span>
 </header>
 
-<main class="wrap admin__main">
+<main class="wrap admin__main" id="main" hidden>
   <h1 class="admin__title">редактор сайта</h1>
   <p class="admin__lead">
-    Меняй тексты и карточки работ прямо здесь. Правки сохраняются в этом браузере,
-    пока ты не скачаешь новый <code>index.html</code> и не загрузишь его на сайт —
-    только тогда их увидят посетители.
+    Меняй тексты и карточки работ, подставляй свои видео и постеры прямо с компьютера.
+    Кнопка <b>«сохранить на сайт»</b> отправляет всё на GitHub — через минуту правки уже на сайте.
   </p>
+
+  <div class="admin__log" id="log">готово к работе</div>
 
   <div id="app"></div>
 
   <div class="admin__actions">
+    <button class="btn btn--accent" id="publishBtn2" type="button"><span class="plus">+</span> сохранить на сайт</button>
     <button class="btn" id="previewBtn" type="button"><span class="plus">+</span> обновить превью</button>
-    <button class="btn btn--accent" id="downloadBtn" type="button"><span class="plus">+</span> скачать index.html</button>
+    <button class="btn" id="downloadBtn" type="button"><span class="plus">+</span> скачать index.html</button>
     <button class="btn" id="resetBtn" type="button"><span class="plus">+</span> сбросить правки</button>
   </div>
 
@@ -150,14 +328,42 @@
   </section>
 
   <section class="admin__block">
-    <h2>что делать дальше</h2>
+    <h2>как это работает</h2>
     <ol class="admin__step">
-      <li>Нажми <b>«скачать index.html»</b> — файл с твоими правками упадёт в загрузки.</li>
-      <li>Открой репозиторий на GitHub → <code>Add file → Upload files</code> → перетащи этот файл поверх старого → <code>Commit changes</code>.</li>
-      <li>Через минуту-две обнови сайт (Ctrl+F5). Правки уже там.</li>
-      <li>Видео так не меняются: файлы кладутся в <code>assets/</code> вручную, а в админке указывается путь вида <code>assets/work-1.mp4</code>.</li>
-      <li>Эту страницу (<code>admin.html</code>) посетителям видно не будет: на неё нет ссылок с сайта и она закрыта от поиска.</li>
+      <li>Правь тексты и карточки. Всё автоматически пишется в черновик этого браузера.</li>
+      <li>Видео и постер выбираешь кнопкой <b>«выбрать видео с компа»</b> — файл подхватится и уедет на GitHub вместе с остальным.</li>
+      <li>Жмёшь <b>«сохранить на сайт»</b> — админка коммитит <code>index.html</code> и новые файлы в репозиторий.</li>
+      <li>GitHub Pages пересобирает сайт, обычно 30–60 секунд. Обнови вкладку с сайтом (Ctrl+F5).</li>
+      <li>Если что-то пошло не так — кнопка <b>«скачать index.html»</b> всегда работает без интернета и токена.</li>
     </ol>
+  </section>
+
+  <section class="admin__block">
+    <h2>подключение</h2>
+    <div class="admin__grid">
+      <label class="admin__field">
+        <span class="mono">репозиторий</span>
+        <input type="text" id="setRepo" />
+        <span class="admin__hint-line">владелец/название, например bb0lshak0vv/bb0lshak0vv.github.io</span>
+      </label>
+      <label class="admin__field">
+        <span class="mono">ветка</span>
+        <input type="text" id="setBranch" />
+      </label>
+    </div>
+    <label class="admin__field">
+      <span class="mono">github-токен</span>
+      <input type="password" id="setToken" autocomplete="off" />
+      <span class="admin__hint-line">оставь пустым, чтобы не менять. хранится только здесь, зашифрованным твоим паролем.</span>
+    </label>
+    <div class="admin__actions">
+      <button class="btn" id="saveSettings" type="button"><span class="plus">+</span> сохранить подключение</button>
+      <button class="btn" id="checkBtn" type="button"><span class="plus">+</span> проверить связь</button>
+    </div>
+    <p class="admin__lead">
+      Токен создаётся на GitHub: <code>Settings → Developer settings → Personal access tokens → Fine-grained tokens</code>.
+      Доступ — только к этому репозиторию, права <code>Contents: Read and write</code>. Больше ничего не нужно.
+    </p>
   </section>
 </main>
 
@@ -166,12 +372,35 @@
   'use strict';
 
   var DRAFT_KEY = 'montazh-admin-v1';
+  var VAULT_KEY = 'montazh-admin-vault-v1';
+  var ITER = 200000;
+
   var app = document.getElementById('app');
   var statusEl = document.getElementById('status');
   var preview = document.getElementById('preview');
+  var logEl = document.getElementById('log');
+  var mainEl = document.getElementById('main');
+  var gate = document.getElementById('gate');
+  var gateForm = document.getElementById('gateForm');
+  var gateTitle = document.getElementById('gateTitle');
+  var gateLead = document.getElementById('gateLead');
+  var gateNote = document.getElementById('gateNote');
+  var gateMsg = document.getElementById('gateMsg');
+  var gateBtnText = document.getElementById('gateBtnText');
+  var setupFields = document.getElementById('setupFields');
+  var forgotBtn = document.getElementById('forgotBtn');
+  var publishBtn = document.getElementById('publishBtn');
+  var lockBtn = document.getElementById('lockBtn');
+
   var baseHtml = '';
   var state = null;
   var saveTimer = null;
+
+  var bootLog = null;    // сообщение, которое покажем после загрузки index.html
+  var vault = null;      // {owner, repo, branch, token} — только в памяти, пока открыто
+  var secret = null;     // пароль в памяти, нужен для перешифровки настроек
+  var pending = {};      // uid карточки -> { video: File, poster: File }
+  var objectUrls = [];   // чтобы не текла память
 
   var LAYOUTS = [
     ['work--wide', 'широкая — 7 колонок'],
@@ -190,6 +419,8 @@
     ['work--drop-sm', 'опустить чуть-чуть'],
     ['work--drop', 'опустить сильно']
   ];
+
+  /* ————————————————— утилиты ————————————————— */
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -219,6 +450,242 @@
     return String(s || '').replace(/\s+/g, ' ').trim();
   }
 
+  function fmtSize(bytes) {
+    if (bytes > 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + ' МБ';
+    if (bytes > 1024) return Math.round(bytes / 1024) + ' КБ';
+    return bytes + ' Б';
+  }
+
+  function setStatus(text) {
+    statusEl.textContent = text;
+    clearTimeout(setStatus.t);
+    setStatus.t = setTimeout(function () { statusEl.textContent = ''; }, 2600);
+  }
+
+  function log(text, kind) {
+    logEl.textContent = text;
+    logEl.className = 'admin__log' + (kind === 'error' ? ' is-error' : kind === 'ok' ? ' is-ok' : '');
+  }
+
+  /* ————————————————— шифрование доступа ————————————————— */
+
+  function hasCrypto() {
+    return !!(window.crypto && window.crypto.subtle && window.TextEncoder);
+  }
+
+  function b64(buf) {
+    var u = new Uint8Array(buf);
+    var s = '';
+    var chunk = 0x8000;
+    for (var i = 0; i < u.length; i += chunk) {
+      s += String.fromCharCode.apply(null, u.subarray(i, i + chunk));
+    }
+    return btoa(s);
+  }
+
+  function unb64(str) {
+    var bin = atob(str);
+    var u = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return u;
+  }
+
+  function deriveKey(pass, salt, iter) {
+    var enc = new TextEncoder();
+    return crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey'])
+      .then(function (base) {
+        return crypto.subtle.deriveKey(
+          { name: 'PBKDF2', salt: salt, iterations: iter || ITER, hash: 'SHA-256' },
+          base,
+          { name: 'AES-GCM', length: 256 },
+          false,
+          ['encrypt', 'decrypt']
+        );
+      });
+  }
+
+  function sealVault(pass, data) {
+    var salt = crypto.getRandomValues(new Uint8Array(16));
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return deriveKey(pass, salt).then(function (key) {
+      return crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv: iv },
+        key,
+        new TextEncoder().encode(JSON.stringify(data))
+      );
+    }).then(function (ct) {
+      return { v: 1, iter: ITER, salt: b64(salt), iv: b64(iv), data: b64(ct) };
+    });
+  }
+
+  function openVault(pass, rec) {
+    return deriveKey(pass, unb64(rec.salt), rec.iter).then(function (key) {
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(rec.iv) }, key, unb64(rec.data));
+    }).then(function (pt) {
+      return JSON.parse(new TextDecoder().decode(pt));
+    });
+  }
+
+  function readVaultRecord() {
+    try { return JSON.parse(localStorage.getItem(VAULT_KEY) || 'null'); } catch (e) { return null; }
+  }
+
+  function writeVaultRecord(rec) {
+    try { localStorage.setItem(VAULT_KEY, JSON.stringify(rec)); } catch (e) {}
+  }
+
+  /* ————————————————— экран входа ————————————————— */
+
+  var failCount = 0;
+  var cooldownUntil = 0;
+
+  function showGate(mode) {
+    gate.hidden = false;
+    mainEl.hidden = true;
+    publishBtn.hidden = true;
+    lockBtn.hidden = true;
+    gateMsg.textContent = '';
+    gateForm.reset();
+
+    if (mode === 'setup') {
+      gateTitle.textContent = 'первый запуск';
+      gateLead.textContent = 'Придумай пароль — им будет зашифрован ключ доступа к GitHub. Пароль никуда не отправляется и в файле не лежит.';
+      setupFields.hidden = false;
+      gateBtnText.textContent = 'создать доступ';
+      forgotBtn.hidden = true;
+      gateNote.textContent = 'Пароль забыть нельзя восстановить — только сбросить. Тогда придётся вставить токен заново.';
+      if (document.getElementById('repo').value === '') {}
+    } else {
+      gateTitle.textContent = 'вход';
+      gateLead.textContent = 'Админка закрыта паролем. Он разблокирует ключ, которым сохраняются правки на GitHub.';
+      setupFields.hidden = true;
+      gateBtnText.textContent = 'войти';
+      forgotBtn.hidden = false;
+      gateNote.textContent = 'Правки в черновике остаются, даже если забыл пароль.';
+    }
+
+    setTimeout(function () { document.getElementById('pass').focus(); }, 50);
+  }
+
+  function unlockWith(data, pass, message) {
+    bootLog = message || null;
+    vault = data || {};
+    if (!vault.owner && vault.repo) {
+      vault.owner = String(vault.repo).split('/')[0];
+    }
+    if (!vault.owner && !vault.repo) {
+      vault = { owner: 'bb0lshak0vv', repo: 'bb0lshak0vv/bb0lshak0vv.github.io', branch: 'main', token: '' };
+    }
+    secret = pass;
+    gate.hidden = true;
+    mainEl.hidden = false;
+    publishBtn.hidden = false;
+    lockBtn.hidden = false;
+    syncSettingsInputs();
+    boot();
+  }
+
+  function syncSettingsInputs() {
+    document.getElementById('setRepo').value = vault.repo || '';
+    document.getElementById('setBranch').value = vault.branch || 'main';
+    document.getElementById('setToken').value = '';
+    document.getElementById('setToken').placeholder = vault.token
+      ? 'токен уже сохранён •••••• (введи новый, чтобы заменить)'
+      : 'github_pat_…';
+  }
+
+  gateForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    gateMsg.textContent = '';
+
+    if (!hasCrypto()) {
+      gateMsg.textContent = 'браузер не даёт шифровать на этом адресе — открой админку по https или с localhost.';
+      return;
+    }
+
+    var pass = document.getElementById('pass').value;
+    var rec = readVaultRecord();
+
+    if (!rec) {
+      var pass2 = document.getElementById('pass2').value;
+      if (pass.length < 6) { gateMsg.textContent = 'пароль короче 6 символов'; return; }
+      if (pass !== pass2) { gateMsg.textContent = 'пароли не совпадают'; return; }
+
+      var repo = document.getElementById('repo').value.trim() || 'bb0lshak0vv/bb0lshak0vv.github.io';
+      var branch = document.getElementById('branch').value.trim() || 'main';
+      var token = document.getElementById('token').value.trim();
+      var data = {
+        owner: repo.split('/')[0],
+        repo: repo,
+        branch: branch,
+        token: token
+      };
+
+      gateBtnText.textContent = 'создаю…';
+      sealVault(pass, data).then(function (sealed) {
+        writeVaultRecord(sealed);
+        unlockWith(data, pass, token
+          ? 'доступ создан, можно править и сохранять на сайт'
+          : 'доступ создан. добавь github-токен в блоке «подключение» ниже — без него кнопка «сохранить на сайт» не работает');
+      }).catch(function (err) {
+        gateBtnText.textContent = 'создать доступ';
+        gateMsg.textContent = 'не получилось зашифровать: ' + err.message;
+      });
+      return;
+    }
+
+    var now = Date.now();
+    if (now < cooldownUntil) {
+      gateMsg.textContent = 'слишком много попыток, подожди ' + Math.ceil((cooldownUntil - now) / 1000) + ' с';
+      return;
+    }
+
+    gateBtnText.textContent = 'проверяю…';
+    openVault(pass, rec).then(function (data) {
+      failCount = 0;
+      gateBtnText.textContent = 'войти';
+      unlockWith(data, pass);
+      log('доступ разблокирован', 'ok');
+    }).catch(function () {
+      gateBtnText.textContent = 'войти';
+      failCount++;
+      document.getElementById('pass').value = '';
+      if (failCount >= 5) {
+        cooldownUntil = Date.now() + 30000;
+        failCount = 0;
+        gateMsg.textContent = 'неверный пароль. пауза 30 секунд.';
+      } else {
+        gateMsg.textContent = 'неверный пароль';
+      }
+    });
+  });
+
+  forgotBtn.addEventListener('click', function () {
+    if (!confirm('Сбросить пароль и ключ доступа? Черновик с правками останется. Токен придётся вставить заново.')) return;
+    try { localStorage.removeItem(VAULT_KEY); } catch (e) {}
+    vault = null;
+    secret = null;
+    showGate('setup');
+  });
+
+  lockBtn.addEventListener('click', function () {
+    vault = null;
+    secret = null;
+    pending = {};
+    revokeUrls();
+    mainEl.hidden = true;
+    publishBtn.hidden = true;
+    lockBtn.hidden = true;
+    showGate('unlock');
+  });
+
+  function revokeUrls() {
+    objectUrls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} });
+    objectUrls = [];
+  }
+
+  /* ————————————————— чтение / сборка index.html ————————————————— */
+
   function extract(html) {
     var doc = new DOMParser().parseFromString(html, 'text/html');
     var q = function (s) { return doc.querySelector(s); };
@@ -237,14 +704,15 @@
         p2: flat(readText(paras[1])),
         facts: qa('.facts b').map(function (b) { return b.textContent.trim(); })
       },
-      works: qa('.work').map(function (a) {
+      works: qa('.work').map(function (a, i) {
         var cls = [].slice.call(a.classList);
         var v = a.querySelector('video');
         var pick = function (list) {
-          for (var i = 0; i < list.length; i++) if (cls.indexOf(list[i]) > -1) return list[i];
+          for (var k = 0; k < list.length; k++) if (cls.indexOf(list[k]) > -1) return list[k];
           return '';
         };
         return {
+          uid: 'w' + i + '-' + Math.random().toString(36).slice(2, 8),
           title: readText(a.querySelector('.work__title')),
           badge: readText(a.querySelector('.work__badge')),
           year: readText(a.querySelector('.work__year')),
@@ -266,6 +734,14 @@
         vk: (q('a[href*="vk.com/"]') || {}).getAttribute ? q('a[href*="vk.com/"]').getAttribute('href') : ''
       }
     };
+  }
+
+  function normalize(st) {
+    if (!st) return st;
+    (st.works || []).forEach(function (w, i) {
+      if (!w.uid) w.uid = 'w' + i + '-' + Math.random().toString(36).slice(2, 8);
+    });
+    return st;
   }
 
   function build() {
@@ -319,19 +795,21 @@
     return '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
   }
 
-  function setStatus(text) {
-    statusEl.textContent = text;
-    clearTimeout(setStatus.t);
-    setStatus.t = setTimeout(function () { statusEl.textContent = ''; }, 2600);
+  /* ————————————————— черновик ————————————————— */
+
+  function saveDraft() {
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(state)); } catch (e) {}
   }
 
   function touch() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function () {
-      try { localStorage.setItem(DRAFT_KEY, JSON.stringify(state)); } catch (e) {}
+      saveDraft();
       setStatus('черновик сохранён');
     }, 350);
   }
+
+  /* ————————————————— поля ————————————————— */
 
   function field(labelText, value, onChange, opts) {
     opts = opts || {};
@@ -345,7 +823,6 @@
     if (!opts.multiline) input.type = 'text';
     input.value = value == null ? '' : value;
 
-    // текстовое поле растёт под содержимое вместо скролла внутри
     var autosize = function () {
       if (!opts.multiline) return;
       input.style.height = 'auto';
@@ -420,6 +897,258 @@
     return section;
   }
 
+  /* ————————————————— выбор файла с компьютера ————————————————— */
+
+  function picker(w, kind) {
+    var meta = pending[w.uid] || {};
+    var file = meta[kind] || null;
+    var current = kind === 'video' ? w.src : w.poster;
+
+    var wrap = document.createElement('div');
+    wrap.className = 'admin__pick' + (file ? ' is-loaded' : ' is-empty');
+
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'admin__pick-btn';
+    btn.textContent = kind === 'video' ? 'выбрать видео с компа' : 'выбрать постер с компа';
+
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.hidden = true;
+    input.accept = kind === 'video' ? 'video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v' : 'image/*';
+
+    var info = document.createElement('div');
+    info.className = 'admin__pick-info';
+    var nameEl = document.createElement('span');
+    nameEl.className = 'mono admin__pick-name';
+    var pathEl = document.createElement('span');
+    pathEl.className = 'mono admin__pick-path';
+    info.appendChild(nameEl);
+    info.appendChild(pathEl);
+
+    var thumb = document.createElement(kind === 'video' ? 'video' : 'img');
+    thumb.className = 'admin__pick-thumb';
+    if (kind === 'video') {
+      thumb.muted = true;
+      thumb.controls = true;
+      thumb.playsInline = true;
+      thumb.preload = 'metadata';
+    } else {
+      thumb.alt = '';
+      thumb.loading = 'lazy';
+    }
+
+    function paint() {
+      var f = (pending[w.uid] || {})[kind];
+      if (f) {
+        nameEl.textContent = f.name + ' · ' + fmtSize(f.size);
+        pathEl.textContent = 'уедет в assets/' + safeName(f.name);
+        var url = URL.createObjectURL(f);
+        objectUrls.push(url);
+        thumb.src = url;
+        wrap.classList.add('is-loaded');
+        wrap.classList.remove('is-empty');
+      } else {
+        nameEl.textContent = 'файл не выбран';
+        pathEl.textContent = current || 'путь не задан';
+        thumb.removeAttribute('src');
+        wrap.classList.remove('is-loaded');
+        wrap.classList.add('is-empty');
+      }
+    }
+
+    input.addEventListener('change', function () {
+      var f = input.files && input.files[0];
+      if (!f) return;
+      pending[w.uid] = pending[w.uid] || {};
+      pending[w.uid][kind] = f;
+      input.value = '';
+      paint();
+      if (kind === 'video' && !w.title) w.title = f.name.replace(/\.[^.]+$/, '');
+      setStatus('файл выбран — уедет при сохранении');
+    });
+
+    btn.addEventListener('click', function () { input.click(); });
+
+    wrap.appendChild(btn);
+    wrap.appendChild(info);
+    wrap.appendChild(thumb);
+
+    if (file) {
+      var clear = document.createElement('button');
+      clear.type = 'button';
+      clear.className = 'admin__pick-clear';
+      clear.textContent = 'убрать выбранный файл';
+      clear.addEventListener('click', function () {
+        delete pending[w.uid][kind];
+        paint();
+      });
+      info.appendChild(clear);
+    }
+
+    wrap.appendChild(input);
+    paint();
+    return wrap;
+  }
+
+  function safeName(name) {
+    var map = {
+      а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y',
+      к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f',
+      х: 'h', ц: 'c', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya'
+    };
+    var out = String(name || 'file').toLowerCase().split('').map(function (ch) {
+      return map[ch] != null ? map[ch] : ch;
+    }).join('');
+    out = out.replace(/[^a-z0-9._-]+/g, '-').replace(/-+/g, '-').replace(/^[-.]+|[-.]+$/g, '');
+    if (!out) out = 'file';
+    if (out.indexOf('.') < 0) out += '.bin';
+    return out;
+  }
+
+  function uniqueName(orig, used) {
+    var n = safeName(orig);
+    var dot = n.lastIndexOf('.');
+    var base = dot > 0 ? n.slice(0, dot) : n;
+    var ext = dot > 0 ? n.slice(dot) : '';
+    var cand = n;
+    var i = 2;
+    while (used[cand]) { cand = base + '-' + i + ext; i++; }
+    used[cand] = true;
+    return cand;
+  }
+
+  /* ————————————————— github ————————————————— */
+
+  function apiPath(p) {
+    return '/repos/' + vault.repo + '/contents/' + p.split('/').map(encodeURIComponent).join('/');
+  }
+
+  function gh(method, path, body) {
+    return fetch('https://api.github.com' + path, {
+      method: method,
+      headers: {
+        Authorization: 'Bearer ' + vault.token,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'Content-Type': 'application/json'
+      },
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (res) {
+      if (res.status === 404) return null;
+      return res.text().then(function (txt) {
+        var json = null;
+        try { json = JSON.parse(txt); } catch (e) {}
+        if (!res.ok) {
+          var msg = (json && json.message) || ('HTTP ' + res.status);
+          if (res.status === 401) msg = 'токен не принят (401) — возможно, истёк или скопирован с опечаткой';
+          if (res.status === 403) msg = '403 — у токена нет права Contents: Read and write на этот репозиторий';
+          if (res.status === 404) msg = '404 — репозиторий или ветка не найдены';
+          if (res.status === 409) msg = 'конфликт: файл на GitHub изменился, попробуй ещё раз';
+          throw new Error(msg);
+        }
+        return json;
+      });
+    });
+  }
+
+  function putFile(path, contentBase64, message) {
+    return gh('GET', apiPath(path) + '?ref=' + encodeURIComponent(vault.branch || 'main'))
+      .then(function (info) {
+        var body = { message: message, content: contentBase64, branch: vault.branch || 'main' };
+        if (info && info.sha) body.sha = info.sha;
+        return gh('PUT', apiPath(path), body);
+      });
+  }
+
+  function fileToBase64(file) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () {
+        var s = String(fr.result);
+        resolve(s.slice(s.indexOf(',') + 1));
+      };
+      fr.onerror = function () { reject(new Error('не удалось прочитать ' + file.name)); };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  /* ————————————————— публикация ————————————————— */
+
+  var publishing = false;
+
+  function publish() {
+    if (publishing) return;
+
+    if (!vault || !vault.token) {
+      log('нужен github-токен: вставь его в блоке «подключение» ниже и сохрани', 'error');
+      var sec = document.getElementById('setToken');
+      if (sec) { sec.focus(); sec.scrollIntoView({ block: 'center' }); }
+      return;
+    }
+
+    publishing = true;
+    publishBtn.disabled = true;
+    document.getElementById('publishBtn2').disabled = true;
+
+    var queue = [];
+    var usedNames = {};
+
+    Object.keys(pending).forEach(function (uid) {
+      var p = pending[uid];
+      if (!p) return;
+      var w = state.works.filter(function (x) { return x.uid === uid; })[0];
+      if (!w) return;
+      ['video', 'poster'].forEach(function (kind) {
+        if (!p[kind]) return;
+        queue.push({ uid: uid, kind: kind, file: p[kind], path: 'assets/' + uniqueName(p[kind].name, usedNames) });
+      });
+    });
+
+    var done = 0;
+
+    function step() {
+      if (done >= queue.length) return Promise.resolve();
+      var item = queue[done];
+      log('загружаю файл ' + (done + 1) + ' из ' + queue.length + ': ' + item.file.name + ' (' + fmtSize(item.file.size) + ')');
+      return fileToBase64(item.file).then(function (data) {
+        return putFile(item.path, data, 'медиа из админки: ' + item.path);
+      }).then(function () {
+        var w = state.works.filter(function (x) { return x.uid === item.uid; })[0];
+        if (w) {
+          if (item.kind === 'video') w.src = item.path;
+          else w.poster = item.path;
+        }
+        if (pending[item.uid]) delete pending[item.uid][item.kind];
+        saveDraft();
+        done++;
+        return step();
+      });
+    }
+
+    step().then(function () {
+      log('публикую index.html…');
+      var bytes = new TextEncoder().encode(build());
+      return putFile('index.html', b64(bytes), 'правки сайта из админки');
+    }).then(function () {
+      log('готово. github pages обновит сайт за 30–60 секунд, потом открой его и нажми ctrl+f5', 'ok');
+      setStatus('сохранено на сайт');
+      pending = {};
+      revokeUrls();
+      render();
+      refreshPreview();
+    }).catch(function (err) {
+      log('не сохранилось: ' + err.message + '\nничего не потеряно — правки остались в черновике, выбранные файлы тоже', 'error');
+      setStatus('ошибка сохранения');
+    }).then(function () {
+      publishing = false;
+      publishBtn.disabled = false;
+      document.getElementById('publishBtn2').disabled = false;
+    });
+  }
+
+  /* ————————————————— карточки работ ————————————————— */
+
   function renderWorks() {
     var wrap = document.createElement('div');
     wrap.className = 'admin__works';
@@ -456,6 +1185,8 @@
         render();
       }));
       actions.appendChild(makeBtn('✕', function () {
+        if (!confirm('Удалить карточку «' + (w.title || 'без названия') + '»?')) return;
+        delete pending[w.uid];
         state.works.splice(i, 1);
         render();
         touch();
@@ -472,18 +1203,30 @@
       grid.appendChild(field('бейдж на видео', w.badge, function (v) { w.badge = v; }, { hint: 'например: клип · 16:9, рилс' }));
       grid.appendChild(field('год и длительность', w.year, function (v) { w.year = v; }, { hint: 'например: 2025 / 3:30' }));
 
-      var descWrap = field('описание', w.desc, function (v) { w.desc = v; }, { multiline: true });
-      grid.appendChild(descWrap);
-
-      grid.appendChild(field('видео', w.src, function (v) { w.src = v; }, { hint: 'путь: assets/work-1.mp4' }));
-      grid.appendChild(field('постер', w.poster, function (v) { w.poster = v; }, { hint: 'кадр из видео: assets/work-1.jpg' }));
-
-      grid.appendChild(select('ширина', w.layout, LAYOUTS, function (v) { w.layout = v; }));
-      grid.appendChild(select('формат', w.format, FORMATS, function (v) { w.format = v; }));
-      grid.appendChild(select('сдвиг вниз', w.down, DOWNS, function (v) { w.down = v; }));
-      grid.appendChild(checkbox('сдвинуть вправо', w.inset, function (v) { w.inset = v; }));
+      grid.appendChild(field('описание', w.desc, function (v) { w.desc = v; }, { multiline: true }));
 
       card.appendChild(grid);
+
+      var media = document.createElement('div');
+      media.className = 'admin__grid admin__grid--wide';
+      media.appendChild(picker(w, 'video'));
+      media.appendChild(picker(w, 'poster'));
+      card.appendChild(media);
+
+      var paths = document.createElement('div');
+      paths.className = 'admin__grid';
+      paths.appendChild(field('путь к видео', w.src, function (v) { w.src = v; }, { hint: 'обычно меняется само при выборе файла' }));
+      paths.appendChild(field('путь к постеру', w.poster, function (v) { w.poster = v; }));
+      card.appendChild(paths);
+
+      var layout = document.createElement('div');
+      layout.className = 'admin__grid';
+      layout.appendChild(select('ширина', w.layout, LAYOUTS, function (v) { w.layout = v; }));
+      layout.appendChild(select('формат', w.format, FORMATS, function (v) { w.format = v; }));
+      layout.appendChild(select('сдвиг вниз', w.down, DOWNS, function (v) { w.down = v; }));
+      layout.appendChild(checkbox('сдвинуть вправо', w.inset, function (v) { w.inset = v; }));
+      card.appendChild(layout);
+
       wrap.appendChild(card);
     });
 
@@ -493,6 +1236,7 @@
     add.innerHTML = '<span class="plus">+</span> добавить ролик';
     add.addEventListener('click', function () {
       state.works.push({
+        uid: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
         title: 'без названия', badge: '', year: '', desc: '',
         src: 'assets/work-1.mp4', poster: 'assets/work-1.jpg',
         layout: 'work--wide', format: '', down: '', inset: false
@@ -571,37 +1315,99 @@
     setStatus('index.html скачан');
   }
 
+  /* ————————————————— запуск ————————————————— */
+
+  function boot() {
+    fetch('index.html', { cache: 'no-store' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      })
+      .then(function (html) {
+        baseHtml = html;
+        var saved = null;
+        try { saved = localStorage.getItem(DRAFT_KEY); } catch (e) {}
+        state = normalize(saved ? JSON.parse(saved) : extract(html));
+        render();
+        refreshPreview();
+        log(bootLog || (saved ? 'загружен черновик из этого браузера' : 'загружен текущий index.html'));
+        bootLog = null;
+      })
+      .catch(function (err) {
+        app.innerHTML = '<p class="admin__lead">Не удалось прочитать index.html (' + esc(err.message) +
+          '). Открой админку через локальный сервер (<code>python3 -m http.server</code>) или по адресу сайта — ' +
+          'при открытии файла двойным кликом браузер блокирует чтение соседнего файла.</p>';
+        log('ошибка чтения index.html', 'error');
+      });
+  }
+
+  publishBtn.addEventListener('click', publish);
+  document.getElementById('publishBtn2').addEventListener('click', publish);
   document.getElementById('previewBtn').addEventListener('click', refreshPreview);
   document.getElementById('downloadBtn').addEventListener('click', download);
   document.getElementById('resetBtn').addEventListener('click', function () {
     if (!confirm('Сбросить все правки и вернуться к текущему index.html?')) return;
     try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+    pending = {};
+    revokeUrls();
     state = extract(baseHtml);
     render();
     refreshPreview();
     setStatus('правки сброшены');
   });
 
-  fetch('index.html', { cache: 'no-store' })
-    .then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.text();
-    })
-    .then(function (html) {
-      baseHtml = html;
-      var saved = null;
-      try { saved = localStorage.getItem(DRAFT_KEY); } catch (e) {}
-      state = saved ? JSON.parse(saved) : extract(html);
-      render();
-      refreshPreview();
-      if (saved) setStatus('загружен сохранённый черновик');
-    })
-    .catch(function (err) {
-      app.innerHTML = '<p class="admin__lead">Не удалось прочитать index.html (' + esc(err.message) +
-        '). Открой админку через локальный сервер (<code>python3 -m http.server</code>) или по адресу сайта — ' +
-        'при открытии файла двойным кликом браузер блокирует чтение соседнего файла.</p>';
-      statusEl.textContent = 'ошибка чтения';
+  document.getElementById('saveSettings').addEventListener('click', function () {
+    var repo = document.getElementById('setRepo').value.trim();
+    var branch = document.getElementById('setBranch').value.trim() || 'main';
+    var token = document.getElementById('setToken').value.trim();
+
+    if (!repo || repo.indexOf('/') < 0) {
+      log('репозиторий пишется как владелец/название', 'error');
+      return;
+    }
+
+    var data = {
+      owner: repo.split('/')[0],
+      repo: repo,
+      branch: branch,
+      token: token || (vault && vault.token) || ''
+    };
+
+    sealVault(secret, data).then(function (sealed) {
+      writeVaultRecord(sealed);
+      vault = data;
+      syncSettingsInputs();
+      log('подключение сохранено', 'ok');
+    }).catch(function (err) {
+      log('не удалось сохранить подключение: ' + err.message, 'error');
     });
+  });
+
+  document.getElementById('checkBtn').addEventListener('click', function () {
+    if (!vault || !vault.token) { log('сначала вставь токен', 'error'); return; }
+    log('проверяю связь с github…');
+    gh('GET', '/repos/' + vault.repo).then(function (info) {
+      var perms = info && info.permissions ? info.permissions : {};
+      log('связь есть: ' + (info.full_name || vault.repo) +
+        (perms.push ? '\nправа на запись есть' : '\n⚠ токен только на чтение — сохранять не получится'), perms.push ? 'ok' : 'error');
+    }).catch(function (err) {
+      log('связи нет: ' + err.message, 'error');
+    });
+  });
+
+  /* ——— старт: смотрим, заведён ли доступ ——— */
+  if (!hasCrypto()) {
+    gate.hidden = false;
+    gateTitle.textContent = 'не тот адрес';
+    gateLead.textContent = 'Браузер не даёт шифровать данные на этом адресе. Открой админку по https (адрес сайта) или с localhost — тогда всё заработает.';
+    setupFields.hidden = true;
+    gateBtnText.textContent = 'войти';
+    gateForm.querySelector('button[type="submit"]').disabled = true;
+  } else if (readVaultRecord()) {
+    showGate('unlock');
+  } else {
+    showGate('setup');
+  }
 })();
 </script>
 </body>

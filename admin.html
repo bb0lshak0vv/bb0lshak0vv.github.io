@@ -188,6 +188,16 @@
     display: block;
   }
   .admin__pick.is-empty .admin__pick-thumb { opacity: 0.35; }
+
+  .admin__portrait {
+    display: grid;
+    gap: 10px;
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+  }
+  .admin__portrait-label { font-size: 11px; letter-spacing: 0.06em; color: var(--ink-dim); }
+  .admin__portrait-hint { font-size: 10px; line-height: 1.6; color: var(--ink-faint); white-space: normal; }
   .admin__pick-clear {
     justify-self: start;
     margin-top: 4px;
@@ -471,6 +481,7 @@
   var vault = null;      // {owner, repo, branch, token} — только в памяти, пока открыто
   var secret = null;     // пароль в памяти, нужен для перешифровки настроек
   var pending = {};      // uid карточки -> { video: File, poster: File }
+  var pendingPortrait = null;   // File — новое фото для блока «обо мне»
   var objectUrls = [];   // чтобы не текла память
 
   var LAYOUTS = [
@@ -882,7 +893,9 @@
         title: readText(q('.about .h2')),
         p1: flat(readText(paras[0])),
         p2: flat(readText(paras[1])),
-        facts: qa('.facts b').map(function (b) { return b.textContent.trim(); })
+        facts: qa('.facts b').map(function (b) { return b.textContent.trim(); }),
+        photo: (q('.about__media img') && q('.about__media img').getAttribute('src')) || '',
+        photoAlt: (q('.about__media img') && q('.about__media img').getAttribute('alt')) || ''
       },
       works: qa('.work').map(function (a, i) {
         var cls = [].slice.call(a.classList);
@@ -921,6 +934,12 @@
     (st.works || []).forEach(function (w, i) {
       if (!w.uid) w.uid = 'w' + i + '-' + Math.random().toString(36).slice(2, 8);
     });
+    // черновик из старой версии админки не знает про фото — добираем из сайта
+    if (st.about && st.about.photo == null && baseHtml) {
+      var fresh = extract(baseHtml).about;
+      st.about.photo = fresh.photo;
+      st.about.photoAlt = fresh.photoAlt;
+    }
     return st;
   }
 
@@ -940,6 +959,12 @@
     qa('.facts b').forEach(function (b, i) {
       if (state.about.facts[i] != null) b.textContent = state.about.facts[i];
     });
+
+    var portraitImg = q('.about__media img');
+    if (portraitImg) {
+      if (state.about.photo) portraitImg.setAttribute('src', state.about.photo);
+      if (state.about.photoAlt) portraitImg.setAttribute('alt', state.about.photoAlt);
+    }
 
     var canvas = q('.works__canvas');
     var label = canvas.querySelector('.works__label');
@@ -1171,6 +1196,111 @@
     return wrap;
   }
 
+  // фото себя (блок «обо мне») — тот же принцип: файл уезжает в assets/ при сохранении
+  function portraitPicker() {
+    var wrap = document.createElement('div');
+    wrap.className = 'admin__portrait';
+
+    var label = document.createElement('span');
+    label.className = 'mono admin__portrait-label';
+    label.textContent = 'фото на сайте (обо мне)';
+
+    var pick = document.createElement('div');
+    pick.className = 'admin__pick' + (pendingPortrait ? ' is-loaded' : ' is-empty');
+
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'admin__pick-btn';
+    btn.textContent = 'выбрать фото с компа';
+
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.hidden = true;
+    input.accept = 'image/*';
+
+    var info = document.createElement('div');
+    info.className = 'admin__pick-info';
+    var nameEl = document.createElement('span');
+    nameEl.className = 'mono admin__pick-name';
+    var pathEl = document.createElement('span');
+    pathEl.className = 'mono admin__pick-path';
+    var clear = document.createElement('button');
+    clear.type = 'button';
+    clear.className = 'admin__pick-clear';
+    clear.textContent = 'оставить текущее фото';
+    clear.hidden = true;
+    info.appendChild(nameEl);
+    info.appendChild(pathEl);
+    info.appendChild(clear);
+
+    var thumb = document.createElement('img');
+    thumb.className = 'admin__pick-thumb';
+    thumb.alt = '';
+    thumb.loading = 'lazy';
+
+    function paint() {
+      var current = (state.about && state.about.photo) || 'assets/portrait.jpg';
+      if (pendingPortrait) {
+        nameEl.textContent = pendingPortrait.name + ' · ' + fmtSize(pendingPortrait.size);
+        pathEl.textContent = 'уедет в assets/' + safeName(pendingPortrait.name);
+        var url = URL.createObjectURL(pendingPortrait);
+        objectUrls.push(url);
+        thumb.src = url;
+        clear.hidden = false;
+        pick.classList.add('is-loaded');
+        pick.classList.remove('is-empty');
+      } else {
+        nameEl.textContent = 'файл не выбран';
+        pathEl.textContent = current;
+        thumb.src = current;
+        clear.hidden = true;
+        pick.classList.remove('is-loaded');
+        pick.classList.add('is-empty');
+      }
+    }
+
+    input.addEventListener('change', function () {
+      var f = input.files && input.files[0];
+      if (!f) return;
+      if (!/^image\//.test(f.type)) {
+        note('publishMsg', 'это не картинка: выбери файл jpg, png или webp', 'error');
+        log('это не картинка: ' + (f.type || 'unknown'), 'error');
+        return;
+      }
+      if (f.size > 8 * 1024 * 1024) {
+        note('publishMsg', 'фото весит ' + fmtSize(f.size) + ' — для сайта лучше до 8 МБ, иначе страница грузится долго', 'error');
+        log('фото больше 8 МБ', 'error');
+        return;
+      }
+      pendingPortrait = f;
+      input.value = '';
+      paint();
+      setStatus('фото выбрано — уедет при сохранении');
+    });
+
+    btn.addEventListener('click', function () { input.click(); });
+    clear.addEventListener('click', function () {
+      pendingPortrait = null;
+      paint();
+      setStatus('вернул текущее фото');
+    });
+
+    pick.appendChild(btn);
+    pick.appendChild(info);
+    pick.appendChild(thumb);
+    pick.appendChild(input);
+    wrap.appendChild(label);
+    wrap.appendChild(pick);
+
+    var hint = document.createElement('span');
+    hint.className = 'mono admin__portrait-hint';
+    hint.textContent = 'вертикальное фото лучше всего: 4:5, от 1000 px по короткой стороне';
+    wrap.appendChild(hint);
+
+    paint();
+    return wrap;
+  }
+
   function safeName(name) {
     var map = {
       а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y',
@@ -1205,6 +1335,33 @@
   }
 
   var TOKEN_URL = 'https://github.com/settings/tokens';
+
+  // адрес, на котором github pages отдаёт этот репозиторий
+  function siteAddress(owner, repo) {
+    if (!owner || !repo) return '';
+    var name = repo.indexOf('/') >= 0 ? repo.split('/')[1] : repo;
+    return name.toLowerCase() === (owner + '.github.io').toLowerCase()
+      ? 'https://' + owner + '.github.io/'
+      : 'https://' + owner + '.github.io/' + name + '/';
+  }
+
+  // живой ли сайт: api про pages врёт (404 бывает и при включённом pages), проверяем сам адрес
+  function probeSite(url) {
+    if (!url) return Promise.resolve({ reachable: false, reason: 'адрес не собрался' });
+    if (typeof fetch !== 'function') return Promise.resolve({ reachable: false, reason: 'браузер не умеет проверять' });
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 8000) : null;
+    return fetch(url, { mode: 'no-cors', cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+      .then(function () {
+        if (timer) clearTimeout(timer);
+        return { reachable: true, reason: '' };
+      })
+      .catch(function (err) {
+        if (timer) clearTimeout(timer);
+        var why = err && err.name === 'AbortError' ? 'не ответил за 8 секунд' : 'нет ответа';
+        return { reachable: false, reason: why };
+      });
+  }
 
   // почему github отказал — человеческим языком, с конкретным действием
   function explainFail(status, raw, scopes, accepted) {
@@ -1337,6 +1494,24 @@
       });
     });
 
+    var portraitPath = null;
+    var uploadPortrait = Promise.resolve();
+    if (pendingPortrait) {
+      portraitPath = 'assets/' + uniqueName(pendingPortrait.name, usedNames);
+      uploadPortrait = (function () {
+        var line = 'загружаю фото: ' + pendingPortrait.name + ' (' + fmtSize(pendingPortrait.size) + ')';
+        paintLog(line);
+        progress.update(line);
+        return fileToBase64(pendingPortrait).then(function (data) {
+          return putFile(portraitPath, data, 'фото из админки: ' + portraitPath);
+        }).then(function () {
+          state.about.photo = portraitPath;
+          pendingPortrait = null;
+          saveDraft();
+        });
+      })();
+    }
+
     var done = 0;
 
     function step() {
@@ -1360,7 +1535,7 @@
       });
     }
 
-    step().then(function () {
+    uploadPortrait.then(step).then(function () {
       paintLog('публикую index.html…');
       progress.update('публикую index.html…');
       var bytes = new TextEncoder().encode(build());
@@ -1523,6 +1698,7 @@
     });
     aboutGrid.appendChild(factsGrid);
     about.appendChild(aboutGrid);
+    about.appendChild(portraitPicker());
     app.appendChild(about);
 
     var works = block('работы');
@@ -1597,6 +1773,7 @@
     if (!confirm('Сбросить все правки и вернуться к текущему index.html?')) return;
     try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
     pending = {};
+    pendingPortrait = null;
     revokeUrls();
     state = extract(baseHtml);
     render();
@@ -1655,9 +1832,22 @@
         'репозиторий читается: ' + name,
         perms.push ? 'права на запись: есть' : 'права на запись: НЕТ — токен только на чтение, сохранить не получится'
       ];
-      return gh('GET', '/repos/' + vault.repo + '/pages', null, { allow404: true }).then(function (pages) {
-        lines.push(pages ? 'github pages: включён' : 'github pages: НЕ включён — пока не включишь, сайт по адресу репозитория не откроется');
-        return { perms: perms, name: name, lines: lines };
+      var siteUrl = siteAddress(vault.owner || (name || '').split('/')[0], vault.repo);
+      return Promise.all([
+        gh('GET', '/repos/' + vault.repo + '/pages', null, { allow404: true }),
+        probeSite(siteUrl)
+      ]).then(function (res) {
+        var pages = res[0];
+        var live = res[1];
+        if (pages && (pages.html_url || pages.status)) {
+          lines.push('github pages: включён — ' + (pages.html_url || siteUrl) +
+            (pages.status ? ' (сборка: ' + pages.status + ')' : ''));
+        } else if (live.reachable) {
+          lines.push('github pages: сайт отвечает — ' + siteUrl);
+        } else {
+          lines.push('github pages: не проверилось — ' + siteUrl + ' ' + live.reason + ' (api про pages молчит, это бывает и при включённом pages). загляни в Settings → Pages');
+        }
+        return { perms: perms, name: name, lines: lines, siteUrl: siteUrl, live: live };
       });
     }).then(function (r) {
       var ok = !!r.perms.push;

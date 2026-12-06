@@ -89,7 +89,7 @@
   .admin__field input[type="password"] { letter-spacing: 0.12em; }
 
   .admin__hint-line { color: var(--ink-faint); font-size: 10px; letter-spacing: 0.08em; }
-  .admin__msg { font-family: var(--mono); font-size: 11.5px; color: var(--orange); min-height: 1em; }
+  .admin__msg { font-family: var(--mono); font-size: 11.5px; color: var(--orange); min-height: 1em; white-space: pre-line; }
 
   .admin__works { display: grid; gap: 14px; }
 
@@ -299,6 +299,10 @@
 
   .admin__msg.is-error { color: var(--orange); }
   .admin__msg.is-ok { color: #7bff9e; }
+
+  .admin__report { margin: 6px 0 18px; padding: 14px 16px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 4px; background: rgba(0, 0, 0, 0.35); }
+  .admin__report[hidden] { display: none; }
+  .admin__report pre { margin: 0 0 12px; text-transform: none; font-size: 11.5px; line-height: 1.6; color: var(--paper); white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto; }
   .btn[disabled] { opacity: 0.45; cursor: default; }
 
   @media (max-width: 760px) {
@@ -422,6 +426,10 @@
       <button class="btn" id="checkBtn" type="button"><span class="plus">+</span> проверить связь</button>
     </div>
     <p class="admin__msg" id="connMsg"></p>
+    <div class="admin__report" id="connReport" hidden>
+      <pre class="mono" id="connReportText"></pre>
+      <button class="btn" id="copyReport" type="button"><span class="plus">+</span> скопировать отчёт</button>
+    </div>
     <p class="admin__lead">
       Токен создаётся на GitHub: <code>Settings → Developer settings → Personal access tokens → Fine-grained tokens</code>.
       Доступ — только к этому репозиторию, права <code>Contents: Read and write</code>. Больше ничего не нужно.
@@ -602,6 +610,41 @@
     if (!el) return;
     el.textContent = text || '';
     el.className = 'admin__msg' + (kind === 'error' ? ' is-error' : kind === 'ok' ? ' is-ok' : '');
+  }
+
+  // отчёт для диагностики: что за репозиторий, что ответил github
+  var lastReport = '';
+
+  function showReport(title, err, extra) {
+    var parts = [];
+    if (title) parts.push(title);
+    if (vault) {
+      parts.push('репозиторий: ' + vault.repo);
+      parts.push('ветка: ' + (vault.branch || 'main'));
+      parts.push('токен: ' + (vault.token ? vault.token.slice(0, 4) + '…' + vault.token.slice(-4) + ' (' + vault.token.length + ' символов)' : 'не задан'));
+    }
+    if (extra && extra.length) parts.push('', extra.join('\n'));
+    if (err) {
+      if (err.detail) parts.push('', err.detail);
+      if (err.status) parts.push('http-статус: ' + err.status);
+      if (err.raw) parts.push('ответ github: ' + err.raw);
+      if (err.scopes != null) parts.push('scopes токена: ' + (err.scopes || 'нет (значит токен fine-grained)'));
+      if (err.accepted) parts.push('github ждёт права: ' + err.accepted);
+    }
+    parts.push('', 'время: ' + new Date().toLocaleString('ru-RU'));
+    lastReport = parts.join('\n');
+
+    var box = document.getElementById('connReport');
+    var pre = document.getElementById('connReportText');
+    if (!box || !pre) return;
+    pre.textContent = lastReport;
+    box.hidden = false;
+  }
+
+  function hideReport() {
+    var box = document.getElementById('connReport');
+    if (box) box.hidden = true;
+    lastReport = '';
   }
 
   /* ————————————————— шифрование доступа ————————————————— */
@@ -1161,7 +1204,53 @@
     return '/repos/' + vault.repo + '/contents/' + p.split('/').map(encodeURIComponent).join('/');
   }
 
-  function gh(method, path, body) {
+  var TOKEN_URL = 'https://github.com/settings/tokens';
+
+  // почему github отказал — человеческим языком, с конкретным действием
+  function explainFail(status, raw, scopes, accepted) {
+    var repo = (vault && vault.repo) || 'репозиторий';
+    var branch = (vault && vault.branch) || 'main';
+
+    if (status === 401) {
+      return 'токен не принят (401): он истёк, отозван или скопирован с ошибкой.\n' +
+        'создай новый токен и вставь его в блоке «подключение»: ' + TOKEN_URL;
+    }
+
+    if (status === 403) {
+      if (/archiv/i.test(raw)) {
+        return 'репозиторий ' + repo + ' заархивирован, а в архивный репозиторий писать нельзя.\n' +
+          'открой Settings → General → Unarchive repository.';
+      }
+      var out = ['github не дал записать файл в ' + repo + ' (403). писать запрещает сам токен — админка тут ни при чём.',
+        'открой свои токены ' + TOKEN_URL + ' → нужный токен → и проверь две вещи:'];
+      out.push('1) Repository access → Only select repositories → ' + repo);
+      out.push('2) Permissions → Contents → Read and write' + (accepted ? ' (github ждёт: ' + accepted + ')' : ''));
+      if (scopes) {
+        out.push('у этого классического токена сейчас scopes: ' + (scopes || 'нет ни одного') +
+          (scopes.indexOf('repo') < 0 ? ' — без галочки repo писать в репозиторий нельзя.' : ''));
+      }
+      out.push('/repos/' + repo + ' читается, а запись запрещена — значит права только на чтение.');
+      if (raw && !/Resource not accessible by/i.test(raw)) out.push('ответ github: ' + raw);
+      return out.join('\n');
+    }
+
+    if (status === 404) {
+      return 'не найдено (404): проверь, что репозиторий ' + repo + ' и ветка ' + branch + ' существуют.';
+    }
+    if (status === 409) {
+      return 'конфликт (409): файл на github успел измениться — нажми «сохранить на сайт» ещё раз.';
+    }
+    if (status === 413) {
+      return 'файл слишком большой (413): github не принимает через api файлы больше 100 МБ — сожми видео.';
+    }
+    if (status === 422) {
+      return 'github отклонил запрос (422): чаще всего неверная ветка в поле «ветка» (сейчас ' + branch + ').';
+    }
+    return 'github ответил ошибкой ' + status + ': ' + raw;
+  }
+
+  function gh(method, path, body, opts) {
+    var allow404 = !!(opts && opts.allow404);
     return fetch('https://api.github.com' + path, {
       method: method,
       headers: {
@@ -1172,25 +1261,27 @@
       },
       body: body ? JSON.stringify(body) : undefined
     }).then(function (res) {
-      if (res.status === 404) return null;
+      var scopes = res.headers.get('x-oauth-scopes');
+      var accepted = res.headers.get('x-accepted-github-permissions');
       return res.text().then(function (txt) {
         var json = null;
         try { json = JSON.parse(txt); } catch (e) {}
-        if (!res.ok) {
-          var msg = (json && json.message) || ('HTTP ' + res.status);
-          if (res.status === 401) msg = 'токен не принят (401) — возможно, истёк или скопирован с опечаткой';
-          if (res.status === 403) msg = '403 — у токена нет права Contents: Read and write на этот репозиторий';
-          if (res.status === 404) msg = '404 — репозиторий или ветка не найдены';
-          if (res.status === 409) msg = 'конфликт: файл на GitHub изменился, попробуй ещё раз';
-          throw new Error(msg);
-        }
-        return json;
+        if (res.ok) return json;
+        if (res.status === 404 && allow404) return null;
+        var raw = (json && json.message) || ('HTTP ' + res.status);
+        var err = new Error(explainFail(res.status, raw, scopes, accepted).split('\n')[0]);
+        err.status = res.status;
+        err.raw = raw;
+        err.scopes = scopes;
+        err.accepted = accepted;
+        err.detail = explainFail(res.status, raw, scopes, accepted);
+        throw err;
       });
     });
   }
 
   function putFile(path, contentBase64, message) {
-    return gh('GET', apiPath(path) + '?ref=' + encodeURIComponent(vault.branch || 'main'))
+    return gh('GET', apiPath(path) + '?ref=' + encodeURIComponent(vault.branch || 'main'), null, { allow404: true })
       .then(function (info) {
         var body = { message: message, content: contentBase64, branch: vault.branch || 'main' };
         if (info && info.sha) body.sha = info.sha;
@@ -1275,6 +1366,7 @@
       var bytes = new TextEncoder().encode(build());
       return putFile('index.html', b64(bytes), 'правки сайта из админки');
     }).then(function () {
+      hideReport();
       var doneMsg = 'готово. github pages обновит сайт за 30–60 секунд, потом открой его и нажми ctrl+f5';
       paintLog(doneMsg, 'ok');
       progress.update('сохранено на сайт', 'ok');
@@ -1288,10 +1380,12 @@
     }).catch(function (err) {
       var fail = 'не сохранилось: ' + err.message;
       var hint = 'ничего не потеряно — правки остались в черновике, выбранные файлы тоже';
-      paintLog(fail + '\n' + hint, 'error');
-      note('publishMsg', fail + ' — ' + hint, 'error');
+      var detail = err.detail || '';
+      paintLog(fail + '\n' + detail + '\n' + hint, 'error');
+      note('publishMsg', fail + '\n' + detail + '\n' + hint, 'error');
+      showReport(fail, err);
       progress.close();
-      toast(fail, 'error', hint);
+      toast(fail, 'error', hint + '. подробности и отчёт для отправки — под кнопками публикации');
       setStatus('ошибка сохранения');
     }).then(function () {
       publishing = false;
@@ -1550,28 +1644,53 @@
     }
     note('connMsg', 'проверяю связь с github…', '');
     paintLog('проверяю связь с github…');
+    hideReport();
     btn.disabled = true;
     var busy = toast('проверяю связь с github…', 'info');
 
     gh('GET', '/repos/' + vault.repo).then(function (info) {
-      var perms = info && info.permissions ? info.permissions : {};
+      var perms = (info && info.permissions) || {};
       var name = (info && info.full_name) || vault.repo;
-      var line = 'связь есть: ' + name + '\n' +
-        (perms.push ? 'права на запись есть' : '⚠ токен только на чтение — сохранять не получится');
-      paintLog(line, perms.push ? 'ok' : 'error');
-      note('connMsg', line, perms.push ? 'ok' : 'error');
+      var lines = [
+        'репозиторий читается: ' + name,
+        perms.push ? 'права на запись: есть' : 'права на запись: НЕТ — токен только на чтение, сохранить не получится'
+      ];
+      return gh('GET', '/repos/' + vault.repo + '/pages', null, { allow404: true }).then(function (pages) {
+        lines.push(pages ? 'github pages: включён' : 'github pages: НЕ включён — пока не включишь, сайт по адресу репозитория не откроется');
+        return { perms: perms, name: name, lines: lines };
+      });
+    }).then(function (r) {
+      var ok = !!r.perms.push;
+      var text = r.lines.join('\n');
+      paintLog(text, ok ? 'ok' : 'error');
+      note('connMsg', text, ok ? 'ok' : 'error');
       busy.close();
-      toast(perms.push ? 'связь есть: ' + name + ' — права на запись есть'
-                       : 'связь есть, но токен только на чтение — сохранять не получится. Нужен Contents: Read and write',
-        perms.push ? 'ok' : 'error');
+      if (ok) {
+        toast('связь есть: ' + r.name + ' — права на запись есть', 'ok');
+      } else {
+        toast('связь есть, но писать в ' + r.name + ' токен не может — github не даст сохранить', 'error',
+          'открой ' + TOKEN_URL + ' → свой токен → Permissions → Contents: Read and write');
+      }
+      showReport('проверка связи с github', null, r.lines);
     }).catch(function (err) {
       paintLog('связи нет: ' + err.message, 'error');
       note('connMsg', 'связи нет: ' + err.message, 'error');
       busy.close();
-      toast('связи нет: ' + err.message, 'error');
+      toast('связи нет: ' + err.message, 'error', 'подробности и отчёт — под этой кнопкой');
+      showReport('проверка связи с github', err);
     }).then(function () {
       btn.disabled = false;
     });
+  });
+
+  document.getElementById('copyReport').addEventListener('click', function () {
+    if (!lastReport) return;
+    var done = function () { note('connMsg', 'отчёт скопирован — вставь его в чат', 'ok'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(lastReport).then(done, function () { note('connMsg', 'не дал скопировать — выдели текст отчёта мышкой', 'error'); });
+    } else {
+      note('connMsg', 'не дал скопировать — выдели текст отчёта мышкой', 'error');
+    }
   });
 
   /* ——— старт: смотрим, заведён ли доступ ——— */

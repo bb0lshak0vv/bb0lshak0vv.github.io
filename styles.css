@@ -692,36 +692,51 @@ ul, ol { padding: 0; list-style: none; }
   padding-block: clamp(18px, 3vw, 34px) clamp(30px, 4vw, 54px);
 }
 
-.request__side { display: grid; gap: clamp(20px, 2.6vw, 30px); }
-.request__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.request__lead { max-width: 46ch; }
 
-.request-list {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1px;
-  border: 1px solid var(--line);
-  background: var(--line);
+/* условия: крупные номера + редакционные строки */
+.terms {
+  border-top: 1px solid var(--line);
 }
 
-.request-list__item {
+.terms__row {
   display: grid;
-  gap: 10px;
-  align-content: start;
-  padding: clamp(18px, 2vw, 28px);
-  background: var(--bg);
-  transition: background 0.35s var(--ease);
+  grid-template-columns: clamp(56px, 6vw, 104px) minmax(0, 0.62fr) minmax(0, 1fr);
+  gap: clamp(14px, 3vw, 44px);
+  align-items: baseline;
+  padding: clamp(22px, 2.8vw, 34px) clamp(0px, 1vw, 10px);
+  border-bottom: 1px solid var(--line);
+  transition: background 0.45s var(--ease);
 }
 
-.request-list__item:hover { background: #150c24; }
-.request-list__num { color: var(--orange); }
+.terms__row:hover {
+  background: linear-gradient(90deg, rgba(255, 106, 26, 0.07), transparent 65%);
+}
 
-.request-list__title {
+.terms__num {
+  font-size: clamp(24px, 3.1vw, 44px);
+  line-height: 0.85;
+  letter-spacing: -0.04em;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 1px var(--orange);
+  opacity: 0.55;
+  transition: opacity 0.4s var(--ease), -webkit-text-fill-color 0.4s var(--ease);
+}
+
+.terms__row:hover .terms__num {
+  -webkit-text-fill-color: var(--orange);
+  opacity: 1;
+}
+
+.terms__title {
   font-weight: 500;
-  font-size: clamp(16px, 1.5vw, 21px);
+  font-size: clamp(18px, 1.7vw, 24px);
   letter-spacing: -0.02em;
 }
 
-.request-list__desc {
+.terms__desc {
+  max-width: 54ch;
   font-family: var(--mono);
   font-size: 12px;
   line-height: 1.7;
@@ -730,7 +745,8 @@ ul, ol { padding: 0; list-style: none; }
 
 @media (max-width: 880px) {
   .request { grid-template-columns: minmax(0, 1fr); align-items: start; }
-  .request-list { grid-template-columns: minmax(0, 1fr); }
+  .terms__row { grid-template-columns: 38px minmax(0, 1fr); gap: 14px 12px; }
+  .terms__desc { grid-column: 2; }
 }
 
 /* ============ процесс ============ */

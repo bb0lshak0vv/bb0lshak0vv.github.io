@@ -58,6 +58,18 @@
   }
 
   .admin__lead { max-width: 70ch; font-family: var(--mono); font-size: 12.5px; line-height: 1.8; color: var(--ink-dim); }
+
+  .admin__draft {
+    display: grid;
+    gap: 12px;
+    margin-top: 16px;
+    padding: 16px 18px;
+    border: 1px solid rgba(255, 122, 47, 0.45);
+    background: rgba(255, 106, 26, 0.08);
+  }
+
+  .admin__draft-text { font-family: var(--mono); font-size: 12px; line-height: 1.7; color: var(--ink); }
+  .admin__draft-row { display: flex; flex-wrap: wrap; gap: 8px; }
   .admin__lead code { color: var(--orange); }
 
   .admin__block { display: grid; gap: 16px; padding-top: 22px; border-top: 1px solid var(--line); }
@@ -394,6 +406,7 @@
     <button class="btn" id="previewBtn" type="button"><span class="plus">+</span> обновить превью</button>
     <button class="btn" id="downloadBtn" type="button"><span class="plus">+</span> скачать index.html</button>
     <button class="btn" id="resetBtn" type="button"><span class="plus">+</span> сбросить правки</button>
+    <button class="btn" id="reloadBtn" type="button"><span class="plus">+</span> перечитать с сайта</button>
   </div>
   <p class="admin__msg" id="publishMsg"></p>
 
@@ -940,7 +953,89 @@
   /* ————————————————— черновик ————————————————— */
 
   function saveDraft() {
-    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(state)); } catch (e) {}
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ at: Date.now(), state: state })); } catch (e) {}
+  }
+
+  // черновик хранится вместе с датой; старый формат (просто объект) тоже читаем
+  function readDraft() {
+    var raw = null;
+    try { raw = localStorage.getItem(DRAFT_KEY); } catch (e) {}
+    if (!raw) return null;
+    try {
+      var d = JSON.parse(raw);
+      if (d && d.state) return { at: d.at || 0, state: d.state };
+      return { at: 0, state: d };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function dropDraft() {
+    try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+    var bar = document.getElementById('draftBar');
+    if (bar) bar.remove();
+  }
+
+  function draftWhen(at) {
+    if (!at) return 'создан раньше';
+    try {
+      return 'от ' + new Date(at).toLocaleString('ru-RU', {
+        day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+      });
+    } catch (e) {
+      return 'создан раньше';
+    }
+  }
+
+  // полоска выбора: что показывать — тексты с сайта или неопубликованный черновик
+  function draftBar(draft) {
+    var old = document.getElementById('draftBar');
+    if (old) old.remove();
+
+    var bar = document.createElement('div');
+    bar.className = 'admin__draft';
+    bar.id = 'draftBar';
+
+    var text = document.createElement('p');
+    text.className = 'admin__draft-text';
+    text.textContent = 'в этом браузере остался неопубликованный черновик (' + draftWhen(draft.at) +
+      '). на сайте уже другие тексты — выбери, что важнее.';
+
+    var apply = document.createElement('button');
+    apply.type = 'button';
+    apply.className = 'admin__bar-btn admin__bar-btn--go';
+    apply.textContent = 'взять мои правки из черновика';
+    apply.addEventListener('click', function () {
+      state = normalize(draft.state);
+      render();
+      refreshPreview();
+      saveDraft();
+      bar.remove();
+      setStatus('загружен черновик');
+      log('взял правки из черновика этого браузера');
+    });
+
+    var drop = document.createElement('button');
+    drop.type = 'button';
+    drop.className = 'admin__bar-btn';
+    drop.textContent = 'выбросить черновик';
+    drop.addEventListener('click', function () {
+      dropDraft();
+      setStatus('черновик удалён');
+      log('черновик удалён — в редакторе то, что сейчас на сайте');
+    });
+
+    var row = document.createElement('div');
+    row.className = 'admin__draft-row';
+    row.appendChild(apply);
+    row.appendChild(drop);
+
+    bar.appendChild(text);
+    bar.appendChild(row);
+
+    var anchor = document.getElementById('log');
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(bar, anchor.nextSibling);
+    else app.parentNode.insertBefore(bar, app);
   }
 
   function touch() {
@@ -1350,6 +1445,7 @@
       return putFile('index.html', b64(bytes), 'правки сайта из админки');
     }).then(function () {
       hideReport();
+      dropDraft(); // правки уехали на сайт — черновик больше не нужен
       var doneMsg = 'готово. github pages обновит сайт за 30–60 секунд, потом открой его и нажми ctrl+f5';
       paintLog(doneMsg, 'ok');
       progress.update('сохранено на сайт', 'ok');
@@ -1625,20 +1721,29 @@
   /* ————————————————— запуск ————————————————— */
 
   function boot() {
-    fetch('index.html', { cache: 'no-store' })
+    // ?t= — чтобы браузер и github pages не отдали закешированную копию файла
+    fetch('index.html?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.text();
       })
       .then(function (html) {
         baseHtml = html;
-        var saved = null;
-        try { saved = localStorage.getItem(DRAFT_KEY); } catch (e) {}
-        state = normalize(saved ? JSON.parse(saved) : extract(html));
+        // редактор всегда стартует с того, что реально лежит в index.html
+        state = normalize(extract(html));
         render();
         refreshPreview();
+
+        var draft = readDraft();
+        var differs = false;
+        if (draft) {
+          try { differs = JSON.stringify(normalize(draft.state)) !== JSON.stringify(state); } catch (e) { differs = true; }
+        }
+        if (differs) draftBar(draft);
+
         if (bootLog) log(bootLog, 'error');
-        else log(saved ? 'загружен черновик из этого браузера' : 'загружен текущий index.html');
+        else if (differs) log('показаны тексты с сайта. есть черновик этого браузера — реши, что важнее, в плашке ниже');
+        else log('загружен текущий index.html');
         bootLog = null;
       })
       .catch(function (err) {
@@ -1655,13 +1760,22 @@
   document.getElementById('downloadBtn').addEventListener('click', download);
   document.getElementById('resetBtn').addEventListener('click', function () {
     if (!confirm('Сбросить все правки и вернуться к текущему index.html?')) return;
-    try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+    dropDraft();
     pendingPortrait = null;
     revokeUrls();
     state = extract(baseHtml);
     render();
     refreshPreview();
     setStatus('правки сброшены');
+  });
+
+  document.getElementById('reloadBtn').addEventListener('click', function () {
+    if (!confirm('Перечитать index.html заново? Несохранённые правки пропадут.')) return;
+    pendingPortrait = null;
+    revokeUrls();
+    var bar = document.getElementById('draftBar');
+    if (bar) bar.remove();
+    boot();
   });
 
   document.getElementById('saveSettings').addEventListener('click', function () {

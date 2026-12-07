@@ -78,6 +78,22 @@
   .admin__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .admin__grid--wide { grid-template-columns: minmax(0, 1fr); }
 
+  .admin__search { display: grid; gap: 6px; padding-bottom: 4px; }
+  .admin__search input {
+    width: 100%;
+    padding: 13px 14px;
+    border: 1px solid var(--line);
+    background: #120a1f;
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 13px;
+    border-radius: 0;
+    appearance: none;
+  }
+  .admin__search input:focus { outline: none; border-color: var(--violet); }
+  .admin__search-count { color: var(--ink-faint); font-size: 10.5px; line-height: 1.7; letter-spacing: 0.06em; }
+  .admin__field[hidden] { display: none; }
+
   .admin__field { display: grid; gap: 6px; }
   .admin__field > span:first-child { color: var(--ink-faint); }
   .admin__field input,
@@ -393,8 +409,9 @@
 <main class="wrap admin__main" id="main" hidden>
   <h1 class="admin__title">редактор сайта</h1>
   <p class="admin__lead">
-    Меняй тексты сайта и фото в блоке «обо мне» прямо с компьютера.
-    Кнопка <b>«сохранить на сайт»</b> отправляет всё на GitHub — через минуту правки уже на сайте.
+    Здесь весь текст сайта, а не только заголовки: меню, кнопки, номера секций, подписи, строки про софт и форматы.
+    Фото в блоке «обо мне» меняется там же. Кнопка <b>«сохранить на сайт»</b> отправляет всё на GitHub —
+    через минуту правки уже на сайте. Чтобы быстро найти нужное место, начни печатать в поиске ниже: «софт», «смета», «телеграм».
   </p>
 
   <div class="admin__log" id="log">готово к работе</div>
@@ -468,7 +485,7 @@
   // слепок страницы админки «как есть» — из него собирается закрытая версия для сайта
   var PRISTINE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
 
-  var DRAFT_KEY = 'montazh-admin-v1';
+  var DRAFT_KEY = 'montazh-admin-v2';
   var VAULT_KEY = 'montazh-admin-vault-v1';
   var SHELL_KEY = 'montazh-shell-pass';
   var ITER = 200000;
@@ -875,77 +892,224 @@
 
   /* ————————————————— чтение / сборка index.html ————————————————— */
 
+  /* ————————————————— весь текст сайта ————————————————— */
+
+  // одно место = один селектор в index.html; значения лежат в state.text по ключу «ключ:номер»
+  // так редактор показывает весь текст страницы, а не только избранные блоки
+
+  function normText(s) {
+    return String(s == null ? '' : s).replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function qAll(root, sel) {
+    try { return [].slice.call(root.querySelectorAll(sel)); } catch (e) { return []; }
+  }
+
+  function headItems(scope, key) {
+    return [
+      { k: key + '.num', label: 'номер секции', sel: scope + ' .section-head__num' },
+      { k: key + '.name', label: 'название секции', sel: scope + ' .section-head__name' },
+      { k: key + '.hint', label: 'подпись в скобках', sel: scope + ' .section-head__hint' }
+    ];
+  }
+
+  var NAV_NAMES = ['обо мне', 'клиенты', 'услуги', 'работы', 'процесс'];
+  var CLIENT_NAMES = ['АИ Авто', 'Glitchips', 'Хакнутые', 'Хакнутые.Бьюти', 'Soft Skills Evolution', 'Blue Swan PC', 'Вега Импорт'];
+  var SERVICE_NAMES = ['клипы', 'реклама', 'документальное', 'цвет, звук, графика'];
+  var TERM_NAMES = ['просто напишите', 'спокойно про смету', 'как удобнее платить'];
+  var STEP_NAMES = ['бриф и задача', 'материал и сборка', 'первый показ', 'цвет, звук, графика', 'мастер и сдача'];
+  var TOOL_NAMES = ['софт', 'исходники', 'на связи'];
+  var GRID_NAMES = ['telegram', 'vk', 'форматы', 'город'];
+
+  // порядок групп = порядок блоков на сайте
+  var GROUPS = [
+    { key: 'page', title: 'страница (вкладка и поиск)', items: [
+      { k: 'page.title', label: 'заголовок вкладки браузера (title)', sel: 'title' },
+      { k: 'page.desc', label: 'описание для поиска (description)', sel: 'meta[name="description"]', mode: 'attr', attr: 'content' }
+    ]},
+
+    { key: 'header', title: 'шапка, меню, кнопки', items: [
+      { k: 'brand', label: 'логотип', sel: '.logo', names: ['в шапке', 'в подвале'] },
+      { k: 'nick', label: 'ник под логотипом', sel: '.logo__nick' },
+      { k: 'nav', label: 'меню в шапке', sel: '.nav > a', names: NAV_NAMES },
+      { k: 'footnav', label: 'меню в подвале', sel: '.footer__nav > a', names: NAV_NAMES },
+      { k: 'btn', label: 'надпись на кнопке', sel: '.btn', mode: 'plus', names: [
+        'в шапке', 'на первом экране', 'telegram в контактах', 'vk в контактах'
+      ]}
+    ]},
+
+    { key: 'hero', title: 'первый экран', items: [
+      { k: 'hero.eyebrow', label: 'надпись над заголовком', sel: '.eyebrow' },
+      { k: 'hero.lead', label: 'большой заголовок', sel: '.hero__lead', mode: 'lines' },
+      { k: 'hero.sub', label: 'строки форматов под заголовком', sel: '.hero__sub' },
+      { k: 'hero.num', label: 'номер страницы (/ 01)', sel: '.hero__foot > span.mono' },
+      { k: 'hero.hint', label: 'подсказка «листайте вниз»', sel: '.scroll-hint', mode: 'arrow' },
+      { k: 'hero.nick', label: 'ник на первом экране', sel: '.hero__nick' }
+    ]},
+
+    { key: 'about', title: 'обо мне', items: headItems('.about', 'about').concat([
+      { k: 'about.h2', label: 'заголовок', sel: '.about .h2', mode: 'lines' },
+      { k: 'about.p', label: 'абзац', sel: '.about__text .body', mode: 'lines', names: ['первый', 'второй'] },
+      { k: 'about.factLabel', label: 'подпись факта', sel: '.facts .mono', names: ['опыт', 'форматы', 'сроки', 'правки'] },
+      { k: 'about.factValue', label: 'значение факта', sel: '.facts b', names: ['опыт', 'форматы', 'сроки', 'правки'] },
+      { k: 'about.caption', label: 'подпись под фото', sel: '.about__media figcaption' }
+    ])},
+
+    { key: 'clients', title: 'клиенты', items: headItems('.clients', 'clients').concat([
+      { k: 'clients.h2', label: 'заголовок', sel: '.clients .h2', mode: 'lines' },
+      { k: 'clients.lead', label: 'текст под заголовком', sel: '.clients .body' },
+      { k: 'clients.itemName', label: 'название клиента', sel: '.client__name', names: CLIENT_NAMES.slice(1) },
+      { k: 'clients.meta', label: 'строка под названием', sel: '.client__meta', names: CLIENT_NAMES },
+      { k: 'clients.alt', label: 'название словами (alt у большого логотипа)', sel: '.client--lg .client__plate img', mode: 'attr', attr: 'alt' },
+      { k: 'clients.note', label: 'подпись внизу', sel: '.clients .works__note' }
+    ])},
+
+    { key: 'services', title: 'услуги', items: headItems('.services', 'services').concat([
+      { k: 'services.h2', label: 'заголовок', sel: '.services .h2', mode: 'lines' },
+      { k: 'services.lead', label: 'текст под заголовком', sel: '.services .body' },
+      { k: 'services.title', label: 'название услуги', sel: '.service__title', names: SERVICE_NAMES },
+      { k: 'services.desc', label: 'описание услуги', sel: '.service__desc', names: SERVICE_NAMES },
+      { k: 'services.itemNum', label: 'номер услуги', sel: '.service__num', names: ['01', '02', '03', '04'] }
+    ])},
+
+    { key: 'works', title: 'работы (портфолио по запросу)', items: headItems('.works', 'works').concat([
+      { k: 'works.h2', label: 'заголовок', sel: '.works .h2', mode: 'lines' },
+      { k: 'works.lead', label: 'текст под заголовком', sel: '.request__lead' },
+      { k: 'works.termTitle', label: 'пункт — заголовок', sel: '.terms__title', names: TERM_NAMES },
+      { k: 'works.termDesc', label: 'пункт — описание', sel: '.terms__desc', names: TERM_NAMES },
+      { k: 'works.termNum', label: 'пункт — номер', sel: '.terms__num', names: ['01', '02', '03'] },
+      { k: 'works.note', label: 'подпись внизу', sel: '.works .works__note' }
+    ])},
+
+    { key: 'process', title: 'процесс', items: headItems('.process', 'process').concat([
+      { k: 'process.h2', label: 'заголовок', sel: '.process .h2', mode: 'lines' },
+      { k: 'process.lead', label: 'текст под заголовком', sel: '.process .body' },
+      { k: 'process.stepTitle', label: 'шаг — название', sel: '.step__title', names: STEP_NAMES },
+      { k: 'process.stepDesc', label: 'шаг — описание', sel: '.step__desc', names: STEP_NAMES },
+      { k: 'process.stepNum', label: 'шаг — номер', sel: '.step__num', names: ['/ 1', '/ 2', '/ 3', '/ 4', '/ 5'] },
+      { k: 'process.toolLabel', label: 'строка внизу — подпись', sel: '.tools .mono', names: TOOL_NAMES },
+      { k: 'process.toolValue', label: 'строка внизу — значение', sel: '.tools li', mode: 'rest', names: TOOL_NAMES }
+    ])},
+
+    { key: 'contact', title: 'контакты', items: [
+      { k: 'contact.label', label: 'номер и название секции (/ 07 — контакты)', sel: '.contact__inner > .mono' },
+      { k: 'contact.title', label: 'большой заголовок', sel: '.contact__title', mode: 'lines' },
+      { k: 'contact.sub', label: 'текст под заголовком', sel: '.contact__sub' },
+      { k: 'contact.gridLabel', label: 'строка — подпись', sel: '.contact__grid .mono', names: GRID_NAMES },
+      { k: 'contact.gridValue', label: 'строка — значение', sel: '.contact__grid div', mode: 'rest', names: GRID_NAMES }
+    ]},
+
+    { key: 'footer', title: 'подвал', items: [
+      { k: 'footer.link', label: 'ссылка', sel: '.footer__right a', names: ['telegram', 'vk'] },
+      { k: 'footer.copy', label: 'копирайт', sel: '.footer__right > span' }
+    ]}
+  ];
+
+  function slotKey(item, i) {
+    return item.k + ':' + i;
+  }
+
+  // у строк вида «подпись + значение» (софт, контакты) находим узел со значением
+  function valueNode(el, labelEl) {
+    for (var i = el.childNodes.length - 1; i >= 0; i--) {
+      var n = el.childNodes[i];
+      if (n === labelEl) continue;
+      if (n.nodeType === 3 && !n.nodeValue.trim()) continue;
+      return n;
+    }
+    return null;
+  }
+
+  function readSlot(el, item) {
+    var mode = item.mode || 'text';
+    if (mode === 'attr') return (el.getAttribute(item.attr) || '').trim();
+    if (mode === 'lines') return readText(el);
+    if (mode === 'plus') return normText(el.textContent).replace(/^\+\s*/, '');
+    if (mode === 'arrow') return normText(el.textContent).replace('↓', '').trim();
+    if (mode === 'rest') {
+      var node = valueNode(el, el.querySelector('.mono'));
+      return node ? normText(node.textContent) : '';
+    }
+    return normText(el.textContent);
+  }
+
+  function writeSlot(el, item, v) {
+    var mode = item.mode || 'text';
+    if (mode === 'attr') { el.setAttribute(item.attr, v); return; }
+    // между строками оставляем перевод строки, иначе соседние слова склеиваются при чтении текста
+    if (mode === 'lines') { el.innerHTML = lines(v).split('<br />').join('<br />\n'); return; }
+    if (mode === 'plus') { el.innerHTML = '<span class="plus">+</span> ' + esc(v); return; }
+    if (mode === 'arrow') { el.innerHTML = esc(v) + ' <span class="arrow">↓</span>'; return; }
+    if (mode === 'rest') {
+      var labelEl = el.querySelector('.mono');
+      var node = valueNode(el, labelEl);
+      if (!node) { el.appendChild(document.createTextNode(' ' + v)); return; }
+      if (node.nodeType === 3) node.nodeValue = ' ' + v;
+      else node.textContent = v;
+      return;
+    }
+    el.textContent = v;
+  }
+
+  function collectText(doc) {
+    var out = {};
+    GROUPS.forEach(function (g) {
+      g.items.forEach(function (item) {
+        qAll(doc, item.sel).forEach(function (el, i) {
+          out[slotKey(item, i)] = readSlot(el, item);
+        });
+      });
+    });
+    return out;
+  }
+
   function extract(html) {
     var doc = new DOMParser().parseFromString(html, 'text/html');
-    var q = function (s) { return doc.querySelector(s); };
-    var qa = function (s) { return [].slice.call(doc.querySelectorAll(s)); };
-    var about = q('.about__text');
-    var paras = about ? [].slice.call(about.querySelectorAll('.body')) : [];
+    var tg = doc.querySelector('a[href*="t.me/"]');
+    var vk = doc.querySelector('a[href*="vk.com/"]');
+    var img = doc.querySelector('.about__media img');
 
     return {
-      hero: {
-        lead: readText(q('.hero__lead')),
-        sub: readText(q('.hero__sub'))
+      text: collectText(doc),
+      links: {
+        tg: tg ? tg.getAttribute('href') || '' : '',
+        vk: vk ? vk.getAttribute('href') || '' : ''
       },
       about: {
-        title: readText(q('.about .h2')),
-        p1: flat(readText(paras[0])),
-        p2: flat(readText(paras[1])),
-        facts: qa('.facts b').map(function (b) { return b.textContent.trim(); }),
-        photo: (q('.about__media img') && q('.about__media img').getAttribute('src')) || '',
-        photoAlt: (q('.about__media img') && q('.about__media img').getAttribute('alt')) || ''
-      },
-      contacts: {
-        title: readText(q('.contact__title')),
-        sub: readText(q('.contact__sub'))
-      },
-      links: {
-        tg: (q('a[href*="t.me/"]') || {}).getAttribute ? q('a[href*="t.me/"]').getAttribute('href') : '',
-        vk: (q('a[href*="vk.com/"]') || {}).getAttribute ? q('a[href*="vk.com/"]').getAttribute('href') : ''
+        photo: img ? img.getAttribute('src') || '' : '',
+        photoAlt: img ? img.getAttribute('alt') || '' : ''
       }
     };
   }
 
   function normalize(st) {
-    if (!st) return st;
-    delete st.works; // роликов на сайте больше нет: портфолио приходит по запросу
-    // черновик из старой версии админки не знает про фото — добираем из сайта
-    if (st.about && st.about.photo == null && baseHtml) {
-      var fresh = extract(baseHtml).about;
-      st.about.photo = fresh.photo;
-      st.about.photoAlt = fresh.photoAlt;
-    }
+    // черновик старой версии (без общего списка текстов) не подходит: стартуем с сайта
+    if (!st || !st.text || typeof st.text !== 'object') return null;
+    if (!st.links) st.links = { tg: '', vk: '' };
+    if (!st.about) st.about = { photo: '', photoAlt: '' };
     return st;
   }
 
   function build() {
     var doc = new DOMParser().parseFromString(baseHtml, 'text/html');
-    var q = function (s) { return doc.querySelector(s); };
-    var qa = function (s) { return [].slice.call(doc.querySelectorAll(s)); };
 
-    q('.hero__lead').innerHTML = lines(state.hero.lead);
-    q('.hero__sub').innerHTML = esc(state.hero.sub);
-
-    q('.about .h2').innerHTML = lines(state.about.title);
-    var paras = [].slice.call(q('.about__text').querySelectorAll('.body'));
-    if (paras[0]) paras[0].innerHTML = esc(state.about.p1);
-    if (paras[1]) paras[1].innerHTML = esc(state.about.p2);
-
-    qa('.facts b').forEach(function (b, i) {
-      if (state.about.facts[i] != null) b.textContent = state.about.facts[i];
+    GROUPS.forEach(function (g) {
+      g.items.forEach(function (item) {
+        qAll(doc, item.sel).forEach(function (el, i) {
+          var v = state.text[slotKey(item, i)];
+          if (v != null) writeSlot(el, item, v);
+        });
+      });
     });
 
-    var portraitImg = q('.about__media img');
+    var portraitImg = doc.querySelector('.about__media img');
     if (portraitImg) {
       if (state.about.photo) portraitImg.setAttribute('src', state.about.photo);
       if (state.about.photoAlt) portraitImg.setAttribute('alt', state.about.photoAlt);
     }
 
-    q('.contact__title').innerHTML = lines(state.contacts.title);
-    q('.contact__sub').innerHTML = esc(state.contacts.sub);
-
-    if (state.links.tg) qa('a[href*="t.me/"]').forEach(function (a) { a.setAttribute('href', state.links.tg); });
-    if (state.links.vk) qa('a[href*="vk.com/"]').forEach(function (a) { a.setAttribute('href', state.links.vk); });
+    if (state.links.tg) qAll(doc, 'a[href*="t.me/"]').forEach(function (a) { a.setAttribute('href', state.links.tg); });
+    if (state.links.vk) qAll(doc, 'a[href*="vk.com/"]').forEach(function (a) { a.setAttribute('href', state.links.vk); });
 
     return '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
   }
@@ -1006,7 +1170,14 @@
     apply.className = 'admin__bar-btn admin__bar-btn--go';
     apply.textContent = 'взять мои правки из черновика';
     apply.addEventListener('click', function () {
-      state = normalize(draft.state);
+      var next = normalize(draft.state);
+      if (!next) {
+        dropDraft();
+        setStatus('черновик от старой версии — не подошёл');
+        log('черновик от старой версии админки не подошёл, оставил тексты с сайта', 'error');
+        return;
+      }
+      state = next;
       render();
       refreshPreview();
       saveDraft();
@@ -1472,50 +1643,114 @@
     });
   }
 
+  /* ————————————————— редактор ————————————————— */
+
+  var filterQuery = '';
+
+  function searchBar() {
+    var wrap = document.createElement('div');
+    wrap.className = 'admin__search';
+
+    var input = document.createElement('input');
+    input.type = 'search';
+    input.id = 'textSearch';
+    input.placeholder = 'найти текст: например «софт», «смета», telegram';
+    input.value = filterQuery;
+    input.addEventListener('input', function () {
+      filterQuery = input.value;
+      applyFilter();
+    });
+
+    var count = document.createElement('p');
+    count.className = 'mono admin__search-count';
+    count.id = 'searchCount';
+
+    wrap.appendChild(input);
+    wrap.appendChild(count);
+    return wrap;
+  }
+
+  function applyFilter() {
+    var q = normText(filterQuery).toLowerCase();
+    var fields = [].slice.call(app.querySelectorAll('.admin__field'));
+    var shown = 0;
+    fields.forEach(function (f) {
+      var hay = (f.getAttribute('data-q') || '').toLowerCase();
+      var ok = !q || hay.indexOf(q) >= 0;
+      f.hidden = !ok;
+      if (ok) shown++;
+    });
+    var count = document.getElementById('searchCount');
+    if (count) {
+      count.textContent = q
+        ? 'нашлось полей: ' + shown + ' из ' + fields.length
+        : 'ниже весь текст сайта — шапка, меню, кнопки, обо мне, клиенты, услуги, работы, процесс, контакты и подвал. всего полей: ' + fields.length;
+    }
+  }
+
+  function linkFields() {
+    var grid = document.createElement('div');
+    grid.className = 'admin__grid';
+    grid.appendChild(field('ссылка telegram (https://t.me/…)', state.links.tg, function (v) { state.links.tg = v; }, {
+      hint: 'меняет адрес сразу во всех ссылках telegram'
+    }));
+    grid.appendChild(field('ссылка vk (https://vk.com/…)', state.links.vk, function (v) { state.links.vk = v; }, {
+      hint: 'меняет адрес сразу во всех ссылках vk'
+    }));
+    return grid;
+  }
+
   function render() {
     app.innerHTML = '';
 
-    var hero = block('главный экран');
-    var heroGrid = document.createElement('div');
-    heroGrid.className = 'admin__grid admin__grid--wide';
-    heroGrid.appendChild(field('текст под заголовком', state.hero.lead, function (v) { state.hero.lead = v; }, {
-      multiline: true, hint: 'перенос строки = перенос на сайте'
-    }));
-    heroGrid.appendChild(field('форматы под текстом', state.hero.sub, function (v) { state.hero.sub = v; }));
-    hero.appendChild(heroGrid);
-    app.appendChild(hero);
+    app.appendChild(searchBar());
 
-    var about = block('обо мне');
-    var aboutGrid = document.createElement('div');
-    aboutGrid.className = 'admin__grid admin__grid--wide';
-    aboutGrid.appendChild(field('заголовок', state.about.title, function (v) { state.about.title = v; }, { multiline: true }));
-    aboutGrid.appendChild(field('первый абзац', state.about.p1, function (v) { state.about.p1 = v; }, { multiline: true }));
-    aboutGrid.appendChild(field('второй абзац', state.about.p2, function (v) { state.about.p2 = v; }, { multiline: true }));
+    var doc = baseHtml ? new DOMParser().parseFromString(baseHtml, 'text/html') : null;
 
-    var factsGrid = document.createElement('div');
-    factsGrid.className = 'admin__grid';
-    ['опыт', 'форматы', 'сроки', 'правки'].forEach(function (name, i) {
-      factsGrid.appendChild(field(name, state.about.facts[i], function (v) { state.about.facts[i] = v; }));
+    GROUPS.forEach(function (g) {
+      var section = block(g.title);
+      var grid = document.createElement('div');
+      grid.className = 'admin__grid admin__grid--wide';
+
+      g.items.forEach(function (item) {
+        var els = doc ? qAll(doc, item.sel) : [];
+
+        els.forEach(function (el, i) {
+          var key = slotKey(item, i);
+          var label = item.label;
+          if (item.names && item.names[i]) label = item.label + ' — ' + item.names[i];
+          else if (els.length > 1) label = item.label + ' ' + (i + 1);
+
+          var current = state.text[key] != null ? state.text[key] : readSlot(el, item);
+          var long = item.mode === 'lines' || item.mode === 'rest' || current.length > 70;
+
+          var f = field(label, current, function (v) {
+            state.text[key] = v;
+          }, {
+            multiline: long,
+            hint: item.mode === 'lines' ? 'перенос строки = перенос на сайте' : ''
+          });
+
+          f.setAttribute('data-q', label.toLowerCase() + ' ' + String(current).toLowerCase());
+          grid.appendChild(f);
+        });
+      });
+
+      if (!grid.childNodes.length) {
+        var empty = document.createElement('p');
+        empty.className = 'mono admin__hint-line';
+        empty.textContent = 'на этой странице таких мест нет — проверь, что залит свежий index.html';
+        grid.appendChild(empty);
+      }
+
+      section.appendChild(grid);
+      if (g.key === 'about') section.appendChild(portraitPicker());
+      if (g.key === 'contact') section.appendChild(linkFields());
+      app.appendChild(section);
     });
-    aboutGrid.appendChild(factsGrid);
-    about.appendChild(aboutGrid);
-    about.appendChild(portraitPicker());
-    app.appendChild(about);
-
-    var contacts = block('контакты');
-    var contactsGrid = document.createElement('div');
-    contactsGrid.className = 'admin__grid admin__grid--wide';
-    contactsGrid.appendChild(field('большой заголовок', state.contacts.title, function (v) { state.contacts.title = v; }, { multiline: true }));
-    contactsGrid.appendChild(field('текст под заголовком', state.contacts.sub, function (v) { state.contacts.sub = v; }, { multiline: true }));
-    var linksGrid = document.createElement('div');
-    linksGrid.className = 'admin__grid';
-    linksGrid.appendChild(field('telegram', state.links.tg, function (v) { state.links.tg = v; }, { hint: 'https://t.me/...' }));
-    linksGrid.appendChild(field('vk', state.links.vk, function (v) { state.links.vk = v; }, { hint: 'https://vk.com/...' }));
-    contactsGrid.appendChild(linksGrid);
-    contacts.appendChild(contactsGrid);
-    app.appendChild(contacts);
 
     app.appendChild(lockedBlock());
+    applyFilter();
   }
 
   function refreshPreview() {
@@ -1735,9 +1970,10 @@
         refreshPreview();
 
         var draft = readDraft();
+        var draftState = draft ? normalize(draft.state) : null;
         var differs = false;
-        if (draft) {
-          try { differs = JSON.stringify(normalize(draft.state)) !== JSON.stringify(state); } catch (e) { differs = true; }
+        if (draftState) {
+          try { differs = JSON.stringify(draftState) !== JSON.stringify(state); } catch (e) { differs = true; }
         }
         if (differs) draftBar(draft);
 

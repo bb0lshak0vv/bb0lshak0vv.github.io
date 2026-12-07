@@ -89,18 +89,19 @@
             до последней секунды
           </h2>
           <p class="body reveal">
-            Я видеомонтажёр. Работаю с клипами, рекламой, документальными
-            историями и контентом для соцсетей — во всех форматах роликов,
-            от вертикальных рилсов до широкого кино. Беру на себя весь
-            пост-продакшен: сборку, цветокоррекцию, звук, титры и графику.
+            Меня зовут Миша, я видеомонтажёр. С 2019 года собираю клипы, рекламу,
+            документальные истории и контент для соцсетей — от вертикальных рилсов
+            до широкого кино. Беру на себя весь пост-продакшен: сборку,
+            цветокоррекцию, звук, титры и графику.
           </p>
           <p class="body reveal">
-            Разбираюсь в материале до того, как сажусь за таймлайн: понимаю,
-            о чём история и на какой эмоции она должна закончиться. Поэтому
-            монтаж получается не «красивым», а работающим.
+            До таймлайна разбираюсь в материале: понимаю, о чём история и на какой
+            эмоции она должна закончиться. Поэтому монтаж получается не «красивым»,
+            а работающим — его досматривают до конца. Работаю и напрямую с авторами,
+            и в команде продакшена: встраиваюсь в чужой пайплайн и не ломаю сроки.
           </p>
           <ul class="facts reveal">
-            <li><span class="mono">опыт</span><b>с 2019 года</b></li>
+            <li><span class="mono">опыт</span><b>7 лет, с 2019</b></li>
             <li><span class="mono">форматы</span><b>16:9 · 9:16 · 1:1 · 4:5</b></li>
             <li><span class="mono">сроки</span><b>от 3 дней</b></li>
             <li><span class="mono">правки</span><b>2 круга включены</b></li>
@@ -243,137 +244,43 @@
       <div class="section-head">
         <span class="mono section-head__num">/ 05</span>
         <span class="mono section-head__name">работы</span>
-        <span class="mono section-head__hint">(избранное)</span>
-      </div>
-    </div>
-
-    <!--
-      КАК ПОСТАВИТЬ СВОИ ВИДЕО:
-      1. закинь файл в assets/ — например assets/my-clip.mp4 (mp4/H.264, 1080p, лучше до 10 МБ)
-      2. рядом положи постер — кадр из этого же видео: assets/my-clip.jpg
-      3. в карточке ниже поменяй src и poster у <video>
-      Видео само стартует, когда карточка появляется при прокрутке, и встаёт
-      на паузу, когда уходит с экрана. Клик по видео — пауза / плей.
-
-      РАСКЛАДКА: сетка из 12 колонок, каждая карточка занимает свою долю.
-      ШИРИНА (класс на <article class="work ...">):
-        work--wide   — 7 колонок (большая работа)
-        work--half   — 5 колонок
-        work--third  — 4 колонки
-        work--mini   — 3 колонки (вертикалка 9:16)
-        work--full   — вся ширина
-      СДВИГИ (чтобы плитки стояли «вразнобой»):
-        work--drop    — опустить карточку вниз
-        work--drop-sm — опустить чуть-чуть
-        work--inset   — сдвинуть вправо внутри своей доли
-      Горизонтальные карточки — 16:9 по умолчанию, work--reel — 9:16, work--square — 1:1.
-      Добавляй и убирай карточки свободно: сетка соберётся сама, классы задают только размер и сдвиг.
-    -->
-    <div class="works__canvas">
-      <article class="work work--wide reveal">
-        <div class="work__media">
-          <video class="work__video" src="assets/work-3.mp4" poster="assets/work-3.jpg" muted loop playsinline preload="metadata" aria-label="Документальный фильм «Дорога домой»"></video>
-          <span class="work__badge mono">док · 16:9</span>
-        </div>
-        <div class="work__meta">
-          <h3 class="work__title">«Дорога домой»</h3>
-          <span class="mono work__year">2024 / 18:20</span>
-        </div>
-        <p class="work__desc">Короткометражный документальный фильм. 40 часов исходников, сборка истории, интервью.</p>
-      </article>
-
-      <article class="work work--half work--drop reveal">
-        <div class="work__media">
-          <video class="work__video" src="assets/work-1.mp4" poster="assets/work-1.jpg" muted loop playsinline preload="metadata" aria-label="Клип «Северный шум»"></video>
-          <span class="work__badge mono">клип · 16:9</span>
-        </div>
-        <div class="work__meta">
-          <h3 class="work__title">«Северный шум»</h3>
-          <span class="mono work__year">2025 / 3:30</span>
-        </div>
-        <p class="work__desc">Музыкальный клип. Ритмичный монтаж под бит, неоновый грейд, световые перебивки.</p>
-      </article>
-
-      <article class="work work--third work--inset reveal">
-        <div class="work__media">
-          <video class="work__video" src="assets/work-2.mp4" poster="assets/work-2.jpg" muted loop playsinline preload="metadata" aria-label="Реклама «Свет»"></video>
-          <span class="work__badge mono">реклама · 16:9</span>
-        </div>
-        <div class="work__meta">
-          <h3 class="work__title">«Свет»</h3>
-          <span class="mono work__year">2025 / 0:45</span>
-        </div>
-        <p class="work__desc">Брендфильм для косметики. Продуктовые крупные планы, замедление, тёплый грейд.</p>
-      </article>
-
-      <article class="work work--wide work--drop-sm reveal">
-        <div class="work__media">
-          <video class="work__video" src="assets/work-4.mp4" poster="assets/work-4.jpg" muted loop playsinline preload="metadata" aria-label="Брендфильм «Студия 12»"></video>
-          <span class="work__badge mono">бренд · 16:9</span>
-        </div>
-        <div class="work__meta">
-          <h3 class="work__title">«Студия 12»</h3>
-          <span class="mono work__year">2024 / 2:10</span>
-        </div>
-        <p class="work__desc">Имиджевый фильм о продакшене. Вертикальная и горизонтальная версии из одного мастера.</p>
-      </article>
-
-      <div class="works__label reveal">
-        <span class="mono">вертикальные</span>
-        <span class="mono">9:16 · рилсы / shorts</span>
+        <span class="mono section-head__hint">(портфолио — по запросу)</span>
       </div>
 
-      <article class="work work--mini work--reel reveal">
-        <div class="work__media">
-          <video class="work__video" src="assets/reel-1.mp4" poster="assets/reel-1.jpg" muted loop playsinline preload="metadata" aria-label="Рилс «Ночной город»"></video>
-          <span class="work__badge mono">рилс</span>
+      <div class="request">
+        <h2 class="h2 h2--light reveal reveal--blur">Портфолио<br />пришлю<br />лично</h2>
+        <div class="request__side">
+          <p class="body body--muted reveal">
+            Работы не выкладываю в открытый доступ — просто покажу в личном сообщении
+            то, что ближе к вашей задаче. Там же спокойно обсудим стоимость и сроки:
+            без прайса на сайте и без обязательных созвонов.
+          </p>
+          <div class="request__actions reveal">
+            <a class="btn btn--accent" href="https://t.me/bb0lshak0vv" target="_blank" rel="noopener"><span class="plus">+</span> запросить в telegram</a>
+            <a class="btn" href="https://vk.com/bb0lshak0vv" target="_blank" rel="noopener"><span class="plus">+</span> написать в vk</a>
+          </div>
         </div>
-        <div class="work__meta">
-          <h3 class="work__title">«Ночной город»</h3>
-          <span class="mono work__year">0:22</span>
-        </div>
-        <p class="work__desc">Нарезка под трек: ритм, перебивки, свет.</p>
-      </article>
+      </div>
 
-      <article class="work work--mini work--reel work--drop-sm reveal">
-        <div class="work__media">
-          <video class="work__video" src="assets/reel-2.mp4" poster="assets/reel-2.jpg" muted loop playsinline preload="metadata" aria-label="Рилс «Свет на коже»"></video>
-          <span class="work__badge mono">реклама</span>
-        </div>
-        <div class="work__meta">
-          <h3 class="work__title">«Свет на коже»</h3>
-          <span class="mono work__year">0:15</span>
-        </div>
-        <p class="work__desc">Продуктовый рилс: макро, замедление, титры.</p>
-      </article>
+      <ul class="request-list">
+        <li class="request-list__item reveal">
+          <span class="mono request-list__num">01</span>
+          <h3 class="request-list__title">просто напишите</h3>
+          <p class="request-list__desc">пара слов о проекте: что за история, сколько материала и когда нужно. без брифа на десять страниц — отвечу в течение дня и пришлю примеры, похожие на вашу задачу</p>
+        </li>
+        <li class="request-list__item reveal">
+          <span class="mono request-list__num">02</span>
+          <h3 class="request-list__title">спокойно про смету</h3>
+          <p class="request-list__desc">прикину стоимость по объёму и сложности: цвет, звук, графика, срочность. всё проговорим заранее, чтобы цифра в конце не удивила</p>
+        </li>
+        <li class="request-list__item reveal">
+          <span class="mono request-list__num">03</span>
+          <h3 class="request-list__title">как удобнее платить</h3>
+          <p class="request-list__desc">можно половину вперёд и половину после утверждения, можно по этапам — как комфортнее. несколько итераций правок уже входят в цену</p>
+        </li>
+      </ul>
 
-      <article class="work work--mini work--reel reveal">
-        <div class="work__media">
-          <video class="work__video" src="assets/reel-3.mp4" poster="assets/reel-3.jpg" muted loop playsinline preload="metadata" aria-label="Рилс «Тяжёлый вес»"></video>
-          <span class="work__badge mono">спорт</span>
-        </div>
-        <div class="work__meta">
-          <h3 class="work__title">«Тяжёлый вес»</h3>
-          <span class="mono work__year">0:30</span>
-        </div>
-        <p class="work__desc">Динамичная сборка: акценты на движении и звуке.</p>
-      </article>
-
-      <article class="work work--mini work--reel work--drop reveal">
-        <div class="work__media">
-          <video class="work__video" src="assets/reel-4.mp4" poster="assets/reel-4.jpg" muted loop playsinline preload="metadata" aria-label="Рилс «Разговор»"></video>
-          <span class="work__badge mono">подкаст</span>
-        </div>
-        <div class="work__meta">
-          <h3 class="work__title">«Разговор»</h3>
-          <span class="mono work__year">0:45</span>
-        </div>
-        <p class="work__desc">Вертикальная версия интервью с субтитрами.</p>
-      </article>
-    </div>
-
-    <div class="wrap">
-      <p class="works__note mono reveal">/ показаны избранные проекты — полное портфолио пришлю в ответ на заявку</p>
+      <p class="works__note mono reveal">/ без сюрпризов: смета и сроки — до старта, работы показываю только с согласия клиентов</p>
     </div>
   </section>
 

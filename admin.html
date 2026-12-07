@@ -451,8 +451,12 @@
 (function () {
   'use strict';
 
+  // слепок страницы админки «как есть» — из него собирается закрытая версия для сайта
+  var PRISTINE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+
   var DRAFT_KEY = 'montazh-admin-v1';
   var VAULT_KEY = 'montazh-admin-vault-v1';
+  var SHELL_KEY = 'montazh-shell-pass';
   var ITER = 200000;
 
   var app = document.getElementById('app');
@@ -1025,7 +1029,7 @@
     label.textContent = labelText;
 
     var input = document.createElement(opts.multiline ? 'textarea' : 'input');
-    if (!opts.multiline) input.type = 'text';
+    if (!opts.multiline) input.type = opts.type || 'text';
     input.value = value == null ? '' : value;
 
     var autosize = function () {
@@ -1717,6 +1721,8 @@
     contactsGrid.appendChild(linksGrid);
     contacts.appendChild(contactsGrid);
     app.appendChild(contacts);
+
+    app.appendChild(lockedBlock());
   }
 
   function refreshPreview() {
@@ -1736,6 +1742,187 @@
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
     setStatus('index.html скачан');
+  }
+
+  /* ————————————————— закрытая версия для сайта ————————————————— */
+
+  // страница-обёртка: снаружи только поле пароля и шифротекст кода админки
+  function lockedPageHtml(payload) {
+    var style = ''
+      + '*{box-sizing:border-box}'
+      + 'html,body{height:100%}'
+      + 'body{margin:0;display:grid;place-items:center;padding:24px;background:#08040f;color:#f4eefb;'
+      + 'font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}'
+      + '.lock{width:100%;max-width:380px;display:grid;gap:16px}'
+      + '.lock__logo{margin:0;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#8f7fae}'
+      + '.lock h1{margin:0;font-size:28px;font-weight:500;letter-spacing:-.02em}'
+      + '.lock__lead{margin:0;font-size:12.5px;line-height:1.8;color:#a394bd}'
+      + '#lockForm{display:grid;gap:10px;margin-top:6px}'
+      + 'input,button{font:inherit;border-radius:0}'
+      + 'input{width:100%;padding:14px;background:#120a1f;border:1px solid #2a1b40;color:#f4eefb;font-size:14px}'
+      + 'input:focus{outline:none;border-color:#8a4bff}'
+      + 'button{padding:14px;background:#ff6a00;border:1px solid #ff6a00;color:#12051a;font-size:12px;'
+      + 'letter-spacing:.12em;text-transform:uppercase;cursor:pointer}'
+      + 'button:disabled{opacity:.6;cursor:default}'
+      + '.lock__msg{margin:0;font-size:11.5px;line-height:1.7;color:#ff9a4d;min-height:1em}'
+      + '.lock__note{margin:0;font-size:10.5px;line-height:1.8;color:#6f6288}';
+
+    var script = ''
+      + '(function(){'
+      + "'use strict';"
+      + 'var ITER=' + ITER + ';'
+      + "var KEY='" + SHELL_KEY + "';"
+      + "var payload=document.getElementById('payload');"
+      + "var form=document.getElementById('lockForm');"
+      + "var pass=document.getElementById('lockPass');"
+      + "var msg=document.getElementById('lockMsg');"
+      + "var btn=document.getElementById('lockBtn');"
+      + 'var rec=JSON.parse(payload.textContent);'
+      + 'function unb64(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}'
+      + 'function open(p,r){var enc=new TextEncoder();'
+      + "return crypto.subtle.importKey('raw',enc.encode(p),'PBKDF2',false,['deriveKey']).then(function(base){"
+      + "return crypto.subtle.deriveKey({name:'PBKDF2',salt:unb64(r.salt),iterations:r.iter||ITER,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);"
+      + "}).then(function(key){return crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(r.iv)},key,unb64(r.data));"
+      + "}).then(function(pt){return JSON.parse(new TextDecoder().decode(pt));});}"
+      + "form.addEventListener('submit',function(e){e.preventDefault();msg.textContent='';"
+      + "if(!(window.crypto&&window.crypto.subtle)){msg.textContent='браузер не даёт расшифровать на этом адресе — нужен https';return;}"
+      + "if(!pass.value){msg.textContent='введи пароль';return;}"
+      + "btn.disabled=true;btn.textContent='расшифровываю…';"
+      + "open(pass.value,rec).then(function(html){try{sessionStorage.setItem(KEY,pass.value);}catch(x){}"
+      + 'document.open();document.write(html);document.close();'
+      + "}).catch(function(){btn.disabled=false;btn.textContent='открыть';msg.textContent='не подошёл пароль';pass.value='';pass.focus();});"
+      + '});'
+      + 'pass.focus();'
+      + '})();';
+
+    return '<!DOCTYPE html>\n'
+      + '<html lang="ru">\n<head>\n'
+      + '<meta charset="utf-8" />\n'
+      + '<meta name="viewport" content="width=device-width, initial-scale=1" />\n'
+      + '<meta name="robots" content="noindex, nofollow" />\n'
+      + '<title>вход</title>\n'
+      + '<style>' + style + '</style>\n'
+      + '</head>\n<body>\n'
+      + '<main class="lock">\n'
+      + '<p class="lock__logo">монтаж / admin</p>\n'
+      + '<h1>вход</h1>\n'
+      + '<p class="lock__lead">Страница закрыта паролем: без него здесь нет ни редактора, ни настроек, ни кода.</p>\n'
+      + '<form id="lockForm">\n'
+      + '<input id="lockPass" type="password" autocomplete="current-password" placeholder="пароль" aria-label="пароль" />\n'
+      + '<button type="submit" id="lockBtn">открыть</button>\n'
+      + '</form>\n'
+      + '<p class="lock__msg" id="lockMsg"></p>\n'
+      + '<p class="lock__note">пароль никуда не отправляется и в файле не лежит</p>\n'
+      + '</main>\n'
+      + '<script type="application/octet-stream" id="payload">' + payload + '</' + 'script>\n'
+      + '<script>' + script + '</' + 'script>\n'
+      + '</body>\n</html>\n';
+  }
+
+  function lockedBlock() {
+    var section = block('закрытая версия для сайта');
+
+    var lead = document.createElement('p');
+    lead.className = 'admin__lead';
+    lead.innerHTML = 'Этот файл нельзя выкладывать на GitHub как есть — его откроет любой. Кнопка ниже шифрует '
+      + 'код админки паролем и скачивает <code>admin.html</code>, который можно класть в репозиторий: '
+      + 'на сайте останется только поле пароля, без пароля там нет ни редактора, ни настроек.';
+    section.appendChild(lead);
+
+    var pass = { value: secret || '' };
+    var grid = document.createElement('div');
+    grid.className = 'admin__grid admin__grid--wide';
+    grid.appendChild(field('пароль для закрытой версии', pass.value, function (v) { pass.value = v; }, {
+      type: 'password',
+      hint: 'тот же пароль, которым входишь в админку — после расшифровки он же её и разблокирует. от 8 символов'
+    }));
+    section.appendChild(grid);
+
+    var actions = document.createElement('div');
+    actions.className = 'admin__actions';
+
+    var mkBtn = function (text, cls) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = cls || 'btn';
+      b.innerHTML = '<span class="plus">+</span> ' + text;
+      return b;
+    };
+
+    var makeBtn = mkBtn('сделать закрытую версию и скачать', 'btn btn--accent');
+    var testBtn = mkBtn('сделать и открыть для проверки');
+    actions.appendChild(makeBtn);
+    actions.appendChild(testBtn);
+    section.appendChild(actions);
+
+    var msg = document.createElement('p');
+    msg.className = 'admin__msg';
+    section.appendChild(msg);
+
+    var testUrl = '';
+
+    function fail(text) {
+      msg.className = 'admin__msg is-error';
+      msg.textContent = text;
+      return null;
+    }
+
+    function buildLocked() {
+      msg.className = 'admin__msg';
+      if (!hasCrypto()) return fail('браузер не даёт шифровать на этом адресе — нужен https или localhost');
+      if (!pass.value || pass.value.length < 8) return fail('пароль короче 8 символов — для файла на сайте этого мало');
+      msg.textContent = 'шифрую админку…';
+      makeBtn.disabled = true;
+      testBtn.disabled = true;
+      return sealVault(pass.value, PRISTINE).then(function (rec) {
+        return lockedPageHtml(JSON.stringify(rec));
+      });
+    }
+
+    function unlockButtons() {
+      makeBtn.disabled = false;
+      testBtn.disabled = false;
+    }
+
+    makeBtn.addEventListener('click', function () {
+      var job = buildLocked();
+      if (!job) return unlockButtons();
+      job.then(function (html) {
+        var url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'admin.html';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 6000);
+        msg.className = 'admin__msg is-ok';
+        msg.textContent = 'готово: admin.html скачан (' + Math.round(html.length / 1024) + ' КБ). Замени этим файлом admin.html в репозитории.';
+        log('закрытая версия админки собрана', 'ok');
+        unlockButtons();
+      }).catch(function (err) {
+        unlockButtons();
+        fail('не получилось зашифровать: ' + err.message);
+      });
+    });
+
+    testBtn.addEventListener('click', function () {
+      var job = buildLocked();
+      if (!job) return unlockButtons();
+      job.then(function (html) {
+        if (testUrl) { try { URL.revokeObjectURL(testUrl); } catch (e) {} }
+        testUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+        window.open(testUrl, '_blank');
+        msg.className = 'admin__msg';
+        msg.textContent = 'открыл закрытую версию в новой вкладке — без пароля там только поле ввода';
+        unlockButtons();
+      }).catch(function (err) {
+        unlockButtons();
+        fail('не получилось: ' + err.message);
+      });
+    });
+
+    return section;
   }
 
   /* ————————————————— запуск ————————————————— */
@@ -1884,6 +2071,14 @@
   });
 
   /* ——— старт: смотрим, заведён ли доступ ——— */
+
+  // если страницу открыли через закрытую версию, пароль уже введён там
+  var shellPass = null;
+  try {
+    shellPass = sessionStorage.getItem(SHELL_KEY);
+    if (shellPass) sessionStorage.removeItem(SHELL_KEY);
+  } catch (e) {}
+
   if (!hasCrypto()) {
     gate.hidden = false;
     gateTitle.textContent = 'не тот адрес';
@@ -1892,9 +2087,23 @@
     gateBtnText.textContent = 'войти';
     gateForm.querySelector('button[type="submit"]').disabled = true;
   } else if (readVaultRecord()) {
-    showGate('unlock');
+    if (shellPass) {
+      openVault(shellPass, readVaultRecord()).then(function (data) {
+        unlockWith(data, shellPass);
+        log('доступ разблокирован', 'ok');
+      }).catch(function () {
+        showGate('unlock');
+      });
+    } else {
+      showGate('unlock');
+    }
   } else {
     showGate('setup');
+    if (shellPass) {
+      document.getElementById('pass').value = shellPass;
+      document.getElementById('pass2').value = shellPass;
+      gateNote.textContent = 'Пароль уже введён при открытии страницы — осталось вставить github-токен.';
+    }
   }
 })();
 </script>

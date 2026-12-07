@@ -381,7 +381,7 @@
 <main class="wrap admin__main" id="main" hidden>
   <h1 class="admin__title">редактор сайта</h1>
   <p class="admin__lead">
-    Меняй тексты и карточки работ, подставляй свои видео и постеры прямо с компьютера.
+    Меняй тексты сайта и фото в блоке «обо мне» прямо с компьютера.
     Кнопка <b>«сохранить на сайт»</b> отправляет всё на GitHub — через минуту правки уже на сайте.
   </p>
 
@@ -405,8 +405,9 @@
   <section class="admin__block">
     <h2>как это работает</h2>
     <ol class="admin__step">
-      <li>Правь тексты и карточки. Всё автоматически пишется в черновик этого браузера.</li>
-      <li>Видео и постер выбираешь кнопкой <b>«выбрать видео с компа»</b> — файл подхватится и уедет на GitHub вместе с остальным.</li>
+      <li>Правь тексты. Всё автоматически пишется в черновик этого браузера.</li>
+      <li>Фото для «обо мне» выбираешь кнопкой <b>«выбрать фото с компа»</b> — файл подхватится и уедет на GitHub вместе с остальным.</li>
+      <li>Роликов на сайте нет: секция работ — «портфолио по запросу», видео никуда загружать не надо.</li>
       <li>Жмёшь <b>«сохранить на сайт»</b> — админка коммитит <code>index.html</code> и новые файлы в репозиторий.</li>
       <li>GitHub Pages пересобирает сайт, обычно 30–60 секунд. Обнови вкладку с сайтом (Ctrl+F5).</li>
       <li>Если что-то пошло не так — кнопка <b>«скачать index.html»</b> всегда работает без интернета и токена.</li>
@@ -484,27 +485,8 @@
   var bootLog = null;    // сообщение, которое покажем после загрузки index.html
   var vault = null;      // {owner, repo, branch, token} — только в памяти, пока открыто
   var secret = null;     // пароль в памяти, нужен для перешифровки настроек
-  var pending = {};      // uid карточки -> { video: File, poster: File }
   var pendingPortrait = null;   // File — новое фото для блока «обо мне»
   var objectUrls = [];   // чтобы не текла память
-
-  var LAYOUTS = [
-    ['work--wide', 'широкая — 7 колонок'],
-    ['work--half', '5 колонок'],
-    ['work--third', '4 колонки'],
-    ['work--mini', '3 колонки'],
-    ['work--full', 'вся ширина']
-  ];
-  var FORMATS = [
-    ['', '16:9 горизонтальное'],
-    ['work--reel', '9:16 вертикальное'],
-    ['work--square', '1:1 квадрат']
-  ];
-  var DOWNS = [
-    ['', 'без сдвига'],
-    ['work--drop-sm', 'опустить чуть-чуть'],
-    ['work--drop', 'опустить сильно']
-  ];
 
   /* ————————————————— утилиты ————————————————— */
 
@@ -866,7 +848,6 @@
   lockBtn.addEventListener('click', function () {
     vault = null;
     secret = null;
-    pending = {};
     revokeUrls();
     mainEl.hidden = true;
     publishBtn.hidden = true;
@@ -901,27 +882,6 @@
         photo: (q('.about__media img') && q('.about__media img').getAttribute('src')) || '',
         photoAlt: (q('.about__media img') && q('.about__media img').getAttribute('alt')) || ''
       },
-      works: qa('.work').map(function (a, i) {
-        var cls = [].slice.call(a.classList);
-        var v = a.querySelector('video');
-        var pick = function (list) {
-          for (var k = 0; k < list.length; k++) if (cls.indexOf(list[k]) > -1) return list[k];
-          return '';
-        };
-        return {
-          uid: 'w' + i + '-' + Math.random().toString(36).slice(2, 8),
-          title: readText(a.querySelector('.work__title')),
-          badge: readText(a.querySelector('.work__badge')),
-          year: readText(a.querySelector('.work__year')),
-          desc: readText(a.querySelector('.work__desc')),
-          src: v ? v.getAttribute('src') || '' : '',
-          poster: v ? v.getAttribute('poster') || '' : '',
-          layout: pick(LAYOUTS.map(function (l) { return l[0]; })) || 'work--wide',
-          format: pick(['work--reel', 'work--square']),
-          down: pick(['work--drop', 'work--drop-sm']),
-          inset: cls.indexOf('work--inset') > -1
-        };
-      }),
       contacts: {
         title: readText(q('.contact__title')),
         sub: readText(q('.contact__sub'))
@@ -935,9 +895,7 @@
 
   function normalize(st) {
     if (!st) return st;
-    (st.works || []).forEach(function (w, i) {
-      if (!w.uid) w.uid = 'w' + i + '-' + Math.random().toString(36).slice(2, 8);
-    });
+    delete st.works; // роликов на сайте больше нет: портфолио приходит по запросу
     // черновик из старой версии админки не знает про фото — добираем из сайта
     if (st.about && st.about.photo == null && baseHtml) {
       var fresh = extract(baseHtml).about;
@@ -969,31 +927,6 @@
       if (state.about.photo) portraitImg.setAttribute('src', state.about.photo);
       if (state.about.photoAlt) portraitImg.setAttribute('alt', state.about.photoAlt);
     }
-
-    var canvas = q('.works__canvas');
-    var label = canvas.querySelector('.works__label');
-    canvas.querySelectorAll('.work').forEach(function (w) { w.remove(); });
-
-    state.works.forEach(function (w) {
-      var art = doc.createElement('article');
-      art.className = ['work', w.layout, w.format, w.down, w.inset ? 'work--inset' : '', 'reveal']
-        .filter(Boolean).join(' ');
-
-      var posterAttr = w.poster ? ' poster="' + esc(w.poster) + '"' : '';
-      art.innerHTML =
-        '<div class="work__media">' +
-          '<video class="work__video" src="' + esc(w.src) + '"' + posterAttr + ' muted loop playsinline preload="metadata" aria-label="' + esc(w.title) + '"></video>' +
-          (w.badge ? '<span class="work__badge mono">' + esc(w.badge) + '</span>' : '') +
-        '</div>' +
-        '<div class="work__meta">' +
-          '<h3 class="work__title">' + esc(w.title) + '</h3>' +
-          '<span class="mono work__year">' + esc(w.year) + '</span>' +
-        '</div>' +
-        '<p class="work__desc">' + esc(w.desc) + '</p>';
-
-      if (w.format === 'work--reel') canvas.appendChild(art);
-      else canvas.insertBefore(art, label);
-    });
 
     q('.contact__title').innerHTML = lines(state.contacts.title);
     q('.contact__sub').innerHTML = esc(state.contacts.sub);
@@ -1104,100 +1037,6 @@
     h2.textContent = title;
     section.appendChild(h2);
     return section;
-  }
-
-  /* ————————————————— выбор файла с компьютера ————————————————— */
-
-  function picker(w, kind) {
-    var meta = pending[w.uid] || {};
-    var file = meta[kind] || null;
-    var current = kind === 'video' ? w.src : w.poster;
-
-    var wrap = document.createElement('div');
-    wrap.className = 'admin__pick' + (file ? ' is-loaded' : ' is-empty');
-
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'admin__pick-btn';
-    btn.textContent = kind === 'video' ? 'выбрать видео с компа' : 'выбрать постер с компа';
-
-    var input = document.createElement('input');
-    input.type = 'file';
-    input.hidden = true;
-    input.accept = kind === 'video' ? 'video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v' : 'image/*';
-
-    var info = document.createElement('div');
-    info.className = 'admin__pick-info';
-    var nameEl = document.createElement('span');
-    nameEl.className = 'mono admin__pick-name';
-    var pathEl = document.createElement('span');
-    pathEl.className = 'mono admin__pick-path';
-    info.appendChild(nameEl);
-    info.appendChild(pathEl);
-
-    var thumb = document.createElement(kind === 'video' ? 'video' : 'img');
-    thumb.className = 'admin__pick-thumb';
-    if (kind === 'video') {
-      thumb.muted = true;
-      thumb.controls = true;
-      thumb.playsInline = true;
-      thumb.preload = 'metadata';
-    } else {
-      thumb.alt = '';
-      thumb.loading = 'lazy';
-    }
-
-    function paint() {
-      var f = (pending[w.uid] || {})[kind];
-      if (f) {
-        nameEl.textContent = f.name + ' · ' + fmtSize(f.size);
-        pathEl.textContent = 'уедет в assets/' + safeName(f.name);
-        var url = URL.createObjectURL(f);
-        objectUrls.push(url);
-        thumb.src = url;
-        wrap.classList.add('is-loaded');
-        wrap.classList.remove('is-empty');
-      } else {
-        nameEl.textContent = 'файл не выбран';
-        pathEl.textContent = current || 'путь не задан';
-        thumb.removeAttribute('src');
-        wrap.classList.remove('is-loaded');
-        wrap.classList.add('is-empty');
-      }
-    }
-
-    input.addEventListener('change', function () {
-      var f = input.files && input.files[0];
-      if (!f) return;
-      pending[w.uid] = pending[w.uid] || {};
-      pending[w.uid][kind] = f;
-      input.value = '';
-      paint();
-      if (kind === 'video' && !w.title) w.title = f.name.replace(/\.[^.]+$/, '');
-      setStatus('файл выбран — уедет при сохранении');
-    });
-
-    btn.addEventListener('click', function () { input.click(); });
-
-    wrap.appendChild(btn);
-    wrap.appendChild(info);
-    wrap.appendChild(thumb);
-
-    if (file) {
-      var clear = document.createElement('button');
-      clear.type = 'button';
-      clear.className = 'admin__pick-clear';
-      clear.textContent = 'убрать выбранный файл';
-      clear.addEventListener('click', function () {
-        delete pending[w.uid][kind];
-        paint();
-      });
-      info.appendChild(clear);
-    }
-
-    wrap.appendChild(input);
-    paint();
-    return wrap;
   }
 
   // фото себя (блок «обо мне») — тот же принцип: файл уезжает в assets/ при сохранении
@@ -1402,7 +1241,7 @@
       return 'конфликт (409): файл на github успел измениться — нажми «сохранить на сайт» ещё раз.';
     }
     if (status === 413) {
-      return 'файл слишком большой (413): github не принимает через api файлы больше 100 МБ — сожми видео.';
+      return 'файл слишком большой (413): github не принимает через api файлы больше 100 МБ — сожми фото.';
     }
     if (status === 422) {
       return 'github отклонил запрос (422): чаще всего неверная ветка в поле «ветка» (сейчас ' + branch + ').';
@@ -1484,19 +1323,7 @@
     note('publishMsg', 'сохраняю на сайт…', '');
     var progress = toast('сохраняю на сайт…', 'info');
 
-    var queue = [];
     var usedNames = {};
-
-    Object.keys(pending).forEach(function (uid) {
-      var p = pending[uid];
-      if (!p) return;
-      var w = state.works.filter(function (x) { return x.uid === uid; })[0];
-      if (!w) return;
-      ['video', 'poster'].forEach(function (kind) {
-        if (!p[kind]) return;
-        queue.push({ uid: uid, kind: kind, file: p[kind], path: 'assets/' + uniqueName(p[kind].name, usedNames) });
-      });
-    });
 
     var portraitPath = null;
     var uploadPortrait = Promise.resolve();
@@ -1516,30 +1343,7 @@
       })();
     }
 
-    var done = 0;
-
-    function step() {
-      if (done >= queue.length) return Promise.resolve();
-      var item = queue[done];
-      var line = 'загружаю файл ' + (done + 1) + ' из ' + queue.length + ': ' + item.file.name + ' (' + fmtSize(item.file.size) + ')';
-      paintLog(line);
-      progress.update(line);
-      return fileToBase64(item.file).then(function (data) {
-        return putFile(item.path, data, 'медиа из админки: ' + item.path);
-      }).then(function () {
-        var w = state.works.filter(function (x) { return x.uid === item.uid; })[0];
-        if (w) {
-          if (item.kind === 'video') w.src = item.path;
-          else w.poster = item.path;
-        }
-        if (pending[item.uid]) delete pending[item.uid][item.kind];
-        saveDraft();
-        done++;
-        return step();
-      });
-    }
-
-    uploadPortrait.then(step).then(function () {
+    uploadPortrait.then(function () {
       paintLog('публикую index.html…');
       progress.update('публикую index.html…');
       var bytes = new TextEncoder().encode(build());
@@ -1552,8 +1356,7 @@
       progress.auto(6000);
       note('publishMsg', 'сохранено. github pages обновит сайт за 30–60 секунд — потом обнови вкладку сайта (ctrl+f5)', 'ok');
       setStatus('сохранено на сайт');
-      pending = {};
-      revokeUrls();
+        revokeUrls();
       render();
       refreshPreview();
     }).catch(function (err) {
@@ -1571,108 +1374,6 @@
       publishBtn.disabled = false;
       document.getElementById('publishBtn2').disabled = false;
     });
-  }
-
-  /* ————————————————— карточки работ ————————————————— */
-
-  function renderWorks() {
-    var wrap = document.createElement('div');
-    wrap.className = 'admin__works';
-
-    state.works.forEach(function (w, i) {
-      var card = document.createElement('fieldset');
-      card.className = 'admin__work';
-
-      var head = document.createElement('div');
-      head.className = 'admin__work-head';
-      var num = document.createElement('span');
-      num.className = 'mono';
-      num.textContent = 'карточка ' + (i + 1);
-      var actions = document.createElement('div');
-      actions.className = 'admin__work-actions';
-
-      var makeBtn = function (labelText, handler) {
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'admin__icon';
-        b.textContent = labelText;
-        b.addEventListener('click', handler);
-        return b;
-      };
-
-      actions.appendChild(makeBtn('↑', function () {
-        if (i === 0) return;
-        state.works.splice(i - 1, 0, state.works.splice(i, 1)[0]);
-        render();
-      }));
-      actions.appendChild(makeBtn('↓', function () {
-        if (i === state.works.length - 1) return;
-        state.works.splice(i + 1, 0, state.works.splice(i, 1)[0]);
-        render();
-      }));
-      actions.appendChild(makeBtn('✕', function () {
-        if (!confirm('Удалить карточку «' + (w.title || 'без названия') + '»?')) return;
-        delete pending[w.uid];
-        state.works.splice(i, 1);
-        render();
-        touch();
-      }));
-
-      head.appendChild(num);
-      head.appendChild(actions);
-      card.appendChild(head);
-
-      var grid = document.createElement('div');
-      grid.className = 'admin__grid';
-
-      grid.appendChild(field('название', w.title, function (v) { w.title = v; }));
-      grid.appendChild(field('бейдж на видео', w.badge, function (v) { w.badge = v; }, { hint: 'например: клип · 16:9, рилс' }));
-      grid.appendChild(field('год и длительность', w.year, function (v) { w.year = v; }, { hint: 'например: 2025 / 3:30' }));
-
-      grid.appendChild(field('описание', w.desc, function (v) { w.desc = v; }, { multiline: true }));
-
-      card.appendChild(grid);
-
-      var media = document.createElement('div');
-      media.className = 'admin__grid admin__grid--wide';
-      media.appendChild(picker(w, 'video'));
-      media.appendChild(picker(w, 'poster'));
-      card.appendChild(media);
-
-      var paths = document.createElement('div');
-      paths.className = 'admin__grid';
-      paths.appendChild(field('путь к видео', w.src, function (v) { w.src = v; }, { hint: 'обычно меняется само при выборе файла' }));
-      paths.appendChild(field('путь к постеру', w.poster, function (v) { w.poster = v; }));
-      card.appendChild(paths);
-
-      var layout = document.createElement('div');
-      layout.className = 'admin__grid';
-      layout.appendChild(select('ширина', w.layout, LAYOUTS, function (v) { w.layout = v; }));
-      layout.appendChild(select('формат', w.format, FORMATS, function (v) { w.format = v; }));
-      layout.appendChild(select('сдвиг вниз', w.down, DOWNS, function (v) { w.down = v; }));
-      layout.appendChild(checkbox('сдвинуть вправо', w.inset, function (v) { w.inset = v; }));
-      card.appendChild(layout);
-
-      wrap.appendChild(card);
-    });
-
-    var add = document.createElement('button');
-    add.type = 'button';
-    add.className = 'btn';
-    add.innerHTML = '<span class="plus">+</span> добавить ролик';
-    add.addEventListener('click', function () {
-      state.works.push({
-        uid: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
-        title: 'без названия', badge: '', year: '', desc: '',
-        src: 'assets/work-1.mp4', poster: 'assets/work-1.jpg',
-        layout: 'work--wide', format: '', down: '', inset: false
-      });
-      render();
-      touch();
-    });
-    wrap.appendChild(add);
-
-    return wrap;
   }
 
   function render() {
@@ -1704,10 +1405,6 @@
     about.appendChild(aboutGrid);
     about.appendChild(portraitPicker());
     app.appendChild(about);
-
-    var works = block('работы');
-    works.appendChild(renderWorks());
-    app.appendChild(works);
 
     var contacts = block('контакты');
     var contactsGrid = document.createElement('div');
@@ -1959,7 +1656,6 @@
   document.getElementById('resetBtn').addEventListener('click', function () {
     if (!confirm('Сбросить все правки и вернуться к текущему index.html?')) return;
     try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
-    pending = {};
     pendingPortrait = null;
     revokeUrls();
     state = extract(baseHtml);

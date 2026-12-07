@@ -683,6 +683,56 @@ ul, ol { padding: 0; list-style: none; }
 
 .works__note { margin-top: clamp(26px, 3vw, 40px); color: var(--ink-faint); }
 
+/* работы = портфолио по запросу */
+.request {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: clamp(20px, 4vw, 64px);
+  align-items: end;
+  padding-block: clamp(18px, 3vw, 34px) clamp(30px, 4vw, 54px);
+}
+
+.request__side { display: grid; gap: clamp(20px, 2.6vw, 30px); }
+.request__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.request-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  border: 1px solid var(--line);
+  background: var(--line);
+}
+
+.request-list__item {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: clamp(18px, 2vw, 28px);
+  background: var(--bg);
+  transition: background 0.35s var(--ease);
+}
+
+.request-list__item:hover { background: #150c24; }
+.request-list__num { color: var(--orange); }
+
+.request-list__title {
+  font-weight: 500;
+  font-size: clamp(16px, 1.5vw, 21px);
+  letter-spacing: -0.02em;
+}
+
+.request-list__desc {
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ink-dim);
+}
+
+@media (max-width: 880px) {
+  .request { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .request-list { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* ============ процесс ============ */
 .process {
   padding-block: clamp(48px, 7vw, 100px);
